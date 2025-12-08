@@ -1,0 +1,41 @@
+{
+	"schemaVersion": 1,
+	"id": "horse-grader",
+	"version": "${version}",
+	"name": "Horse Grader",
+	"description": "This is an example description! Tell everyone what your mod is about!",
+	"authors": [
+		"Me!"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/horse-grader/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"name.modid.HorseGrader"
+		],
+		"client": [
+			"name.modid.HorseGraderClient"
+		]
+	},
+	"mixins": [
+		"horse-grader.mixins.json",
+		{
+			"config": "horse-grader.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.18.1",
+		"minecraft": "~1.21.10",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"another-mod": "*"
+	}
+}
