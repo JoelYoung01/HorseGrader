@@ -3,6 +3,8 @@
   "category.horse-grader.general": "General",
   "option.horse-grader.enableGui": "Enable GUI",
   "tooltip.horse-grader.enableGui": "Enable or disable the horse stats display in the GUI",
+  "option.horse-grader.enableHeaderGrade": "Enable Header Grade",
+  "tooltip.horse-grader.enableHeaderGrade": "Show a stylized grade badge in the horse GUI header",
   "option.horse-grader.statsMode": "Stats Mode",
   "tooltip.horse-grader.statsMode": "Choose how to display horse stats",
   "option.horse-grader.statsMode.internal": "Internal",

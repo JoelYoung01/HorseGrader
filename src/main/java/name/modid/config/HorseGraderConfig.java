@@ -13,6 +13,7 @@ public class HorseGraderConfig {
       "horse-grader.properties");
   private static boolean enableGui = true;
   private static String statsMode = "internal";
+  private static boolean enableHeaderGrade = true;
 
   public static boolean isEnableGui() {
     return enableGui;
@@ -32,6 +33,15 @@ public class HorseGraderConfig {
     save();
   }
 
+  public static boolean isEnableHeaderGrade() {
+    return enableHeaderGrade;
+  }
+
+  public static void setEnableHeaderGrade(boolean value) {
+    enableHeaderGrade = value;
+    save();
+  }
+
   public static void load() {
     if (!CONFIG_FILE.exists()) {
       save();
@@ -43,6 +53,7 @@ public class HorseGraderConfig {
       props.load(Files.newInputStream(CONFIG_FILE.toPath()));
       enableGui = Boolean.parseBoolean(props.getProperty("enableGui", "true"));
       statsMode = props.getProperty("statsMode", "internal");
+      enableHeaderGrade = Boolean.parseBoolean(props.getProperty("enableHeaderGrade", "true"));
     } catch (IOException e) {
       // Use defaults if loading fails
     }
@@ -52,6 +63,7 @@ public class HorseGraderConfig {
     Properties props = new Properties();
     props.setProperty("enableGui", String.valueOf(enableGui));
     props.setProperty("statsMode", statsMode);
+    props.setProperty("enableHeaderGrade", String.valueOf(enableHeaderGrade));
     try {
       FileWriter writer = new FileWriter(CONFIG_FILE);
       props.store(writer, "Horse Grader Configuration");

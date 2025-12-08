@@ -31,6 +31,14 @@ public class HorseGraderModMenuIntegration implements ModMenuApi {
           .setSaveConsumer(HorseGraderConfig::setEnableGui)
           .build());
 
+      general.addEntry(entryBuilder
+          .startBooleanToggle(Component.translatable("option.horse-grader.enableHeaderGrade"),
+              HorseGraderConfig.isEnableHeaderGrade())
+          .setDefaultValue(true)
+          .setTooltip(Component.translatable("tooltip.horse-grader.enableHeaderGrade"))
+          .setSaveConsumer(HorseGraderConfig::setEnableHeaderGrade)
+          .build());
+
       List<String> statsModeOptions = Arrays.asList("internal", "literal", "score", "grade");
       general.addEntry(entryBuilder
           .startStringDropdownMenu(Component.translatable("option.horse-grader.statsMode"),
