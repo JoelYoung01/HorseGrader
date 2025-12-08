@@ -57,13 +57,9 @@ public class HorseInventoryScreenMixin {
 
     HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: leftPos={}, topPos={}", leftPos, topPos);
 
-    // Position for stats display - place it inside the horse GUI
-    // Horse inventory GUI is typically 176 pixels wide
-    // Position it centered in the empty rectangular area directly below the horse
-    // model and above inventory slots
-    int statsBoxWidth = 100;
+    int statsBoxWidth = 86;
     int statsBoxHeight = 50;
-    int x = leftPos + 75;
+    int x = leftPos + 82;
     int y = topPos + 20;
 
     HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Rendering at x={}, y={}", x, y);
@@ -77,14 +73,6 @@ public class HorseInventoryScreenMixin {
     // Draw stats text using GuiGraphics.drawString
     // IMPORTANT: Minecraft 1.21.6+ requires ARGB format (0xAARRGGBB) instead of RGB
     // RGB values will render transparent! Alpha channel must be FF for opaque text
-    guiGraphics.drawString(
-        font,
-        Component.literal("Horse Stats:"),
-        x,
-        y,
-        0xFFFFFFFF, // White (ARGB: fully opaque white)
-        false);
-
     guiGraphics.drawString(
         font,
         Component.literal(String.format("Health: %.2f", health)),
