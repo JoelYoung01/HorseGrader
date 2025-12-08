@@ -9,6 +9,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.network.chat.Component;
 
+import java.util.Arrays;
+import java.util.List;
+
 @Environment(EnvType.CLIENT)
 public class HorseGraderModMenuIntegration implements ModMenuApi {
   @Override
@@ -26,6 +29,16 @@ public class HorseGraderModMenuIntegration implements ModMenuApi {
           .setDefaultValue(true)
           .setTooltip(Component.translatable("tooltip.horse-grader.enableGui"))
           .setSaveConsumer(HorseGraderConfig::setEnableGui)
+          .build());
+
+      List<String> statsModeOptions = Arrays.asList("internal", "literal", "score", "grade");
+      general.addEntry(entryBuilder
+          .startStringDropdownMenu(Component.translatable("option.horse-grader.statsMode"),
+              HorseGraderConfig.getStatsMode())
+          .setDefaultValue("internal")
+          .setSelections(statsModeOptions)
+          .setTooltip(Component.translatable("tooltip.horse-grader.statsMode"))
+          .setSaveConsumer(HorseGraderConfig::setStatsMode)
           .build());
 
       builder.setSavingRunnable(HorseGraderConfig::save);
