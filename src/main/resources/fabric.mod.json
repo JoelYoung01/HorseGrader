@@ -3,13 +3,13 @@
 	"id": "horse-grader",
 	"version": "${version}",
 	"name": "Horse Grader",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "A mod that grades horses based on their stats.",
 	"authors": [
-		"Me!"
+		"Joel Young"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/joelyoung/HorseGrader",
+		"sources": "https://github.com/joelyoung/HorseGrader"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/horse-grader/icon.png",
@@ -35,7 +35,5 @@
 		"java": ">=21",
 		"fabric-api": "*"
 	},
-	"suggests": {
-		"another-mod": "*"
-	}
+	"suggests": {}
 }
