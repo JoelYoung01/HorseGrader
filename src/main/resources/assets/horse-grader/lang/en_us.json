@@ -1,0 +1,6 @@
+{
+  "title.horse-grader.config": "Horse Grader Configuration",
+  "category.horse-grader.general": "General",
+  "option.horse-grader.enableGui": "Enable GUI",
+  "tooltip.horse-grader.enableGui": "Enable or disable the horse stats display in the GUI"
+}

@@ -1,6 +1,7 @@
 package name.modid.mixin.client;
 
 import name.modid.HorseGrader;
+import name.modid.config.HorseGraderConfig;
 import name.modid.util.HorseStatsUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,6 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HorseInventoryScreenMixin {
   @Inject(method = "render", at = @At("TAIL"))
   private void renderHorseStats(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    // Check if GUI is enabled
+    if (!HorseGraderConfig.isEnableGui()) {
+      return;
+    }
+
     // Access the screen instance and get the menu from the parent class
     HorseInventoryScreen screen = (HorseInventoryScreen) (Object) this;
     HorseInventoryMenu menu = ((AbstractContainerScreen<HorseInventoryMenu>) screen).getMenu();
@@ -40,14 +46,10 @@ public class HorseInventoryScreenMixin {
       return;
     }
 
-    HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Rendering stats for horse");
-
     // Get base stats
     double health = HorseStatsUtil.getBaseHealth(horse);
     double jump = HorseStatsUtil.getBaseJumpStrength(horse);
     double speed = HorseStatsUtil.getBaseSpeed(horse);
-
-    HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Stats - Health={}, Jump={}, Speed={}", health, jump, speed);
 
     // Access leftPos and topPos from the parent class AbstractContainerScreen via
     // reflection
@@ -55,14 +57,10 @@ public class HorseInventoryScreenMixin {
     int leftPos = getIntField(containerScreen, "leftPos", 0);
     int topPos = getIntField(containerScreen, "topPos", 0);
 
-    HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: leftPos={}, topPos={}", leftPos, topPos);
-
     int statsBoxWidth = 86;
     int statsBoxHeight = 50;
     int x = leftPos + 82;
     int y = topPos + 20;
-
-    HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Rendering at x={}, y={}", x, y);
 
     // Get font renderer
     var font = Minecraft.getInstance().font;
@@ -77,7 +75,7 @@ public class HorseInventoryScreenMixin {
         font,
         Component.literal(String.format("Health: %.2f", health)),
         x,
-        y + 12,
+        y + 0,
         0xFFFFFFFF, // White (ARGB)
         false);
 
@@ -85,7 +83,7 @@ public class HorseInventoryScreenMixin {
         font,
         Component.literal(String.format("Jump: %.4f", jump)),
         x,
-        y + 24,
+        y + 12,
         0xFFFFFFFF, // White (ARGB)
         false);
 
@@ -93,7 +91,7 @@ public class HorseInventoryScreenMixin {
         font,
         Component.literal(String.format("Speed: %.4f", speed)),
         x,
-        y + 36,
+        y + 24,
         0xFFFFFFFF, // White (ARGB)
         false);
   }

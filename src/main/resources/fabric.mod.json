@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"name.modid.HorseGraderClient"
+		],
+		"modmenu": [
+			"name.modid.config.HorseGraderModMenuIntegration"
 		]
 	},
 	"mixins": [
