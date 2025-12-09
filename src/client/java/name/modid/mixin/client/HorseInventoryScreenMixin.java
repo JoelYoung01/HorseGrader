@@ -2,6 +2,7 @@ package name.modid.mixin.client;
 
 import name.modid.HorseGrader;
 import name.modid.config.HorseGraderConfig;
+import name.modid.mixin.AbstractContainerScreenAccessor;
 import name.modid.util.HorseStatsUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -93,16 +94,16 @@ public class HorseInventoryScreenMixin {
    * Uses different thresholds for health due to Minecraft rounding.
    * Returns: 0=S, 1=A, 2=B, 3=C, 4=D, 5=F
    */
-  private int gradeNormalizedHealthToInt(double normalized) {
-    if (normalized > .9666666666666667) {
+  private int gradeHealthToInt(double health) {
+    if (health > 29.5) {
       return 0; // S
-    } else if (normalized > .90) {
+    } else if (health > 27.5) {
       return 1; // A
-    } else if (normalized > .8333333333333334) {
+    } else if (health > 25.5) {
       return 2; // B
-    } else if (normalized > .7666666666666667) {
+    } else if (health > 23.5) {
       return 3; // C
-    } else if (normalized > .7) {
+    } else if (health > 21.5) {
       return 4; // D
     } else {
       return 5; // F
@@ -136,7 +137,7 @@ public class HorseInventoryScreenMixin {
    */
   private int calculateOverallGradeInt(double health, double jump, double speed) {
     // Health is rounded by Minecraft, so we round it before normalization
-    double healthScore = gradeNormalizedHealthToInt(normalize(health, HEALTH_MIN, HEALTH_MAX));
+    double healthScore = gradeHealthToInt(health);
     double jumpScore = gradeNormalizedToInt(normalize(jump, JUMP_MIN, JUMP_MAX));
     double speedScore = gradeNormalizedToInt(normalize(speed, SPEED_MIN, SPEED_MAX));
 
@@ -269,7 +270,7 @@ public class HorseInventoryScreenMixin {
     double normalizedHealth = normalize(health, HEALTH_MIN, HEALTH_MAX, true);
     double normalizedJump = normalize(jump, JUMP_MIN, JUMP_MAX);
     double normalizedSpeed = normalize(speed, SPEED_MIN, SPEED_MAX);
-    int healthGradeInt = gradeNormalizedHealthToInt(normalizedHealth);
+    int healthGradeInt = gradeHealthToInt(health);
     int jumpGradeInt = gradeNormalizedToInt(normalizedJump);
     int speedGradeInt = gradeNormalizedToInt(normalizedSpeed);
 
@@ -318,12 +319,16 @@ public class HorseInventoryScreenMixin {
     Component jumpValueComponent = getStyledStatText(jumpValue, jumpGradeInt);
     Component speedValueComponent = getStyledStatText(speedValue, speedGradeInt);
 
-    // Access leftPos and topPos from the parent class AbstractContainerScreen via
-    // reflection
+    // Access GUI position from the parent class AbstractContainerScreen via Mixin
+    // accessor
     AbstractContainerScreen<HorseInventoryMenu> containerScreen = (AbstractContainerScreen<HorseInventoryMenu>) screen;
-    int leftPos = getIntField(containerScreen, "leftPos", 0);
-    int topPos = getIntField(containerScreen, "topPos", 0);
+    AbstractContainerScreenAccessor screenAccessor = (AbstractContainerScreenAccessor) containerScreen;
+    int leftPos = screenAccessor.getLeftPos();
+    int topPos = screenAccessor.getTopPos();
 
+    // Position stats relative to GUI - use offsets directly
+    // leftPos and topPos are already in screen coordinates, so offsets work
+    // directly
     int x = leftPos + 82;
     int y = topPos + 20;
 
@@ -340,40 +345,21 @@ public class HorseInventoryScreenMixin {
         font.width(speedIconComponent));
     int valueStartX = x + maxIconWidth;
 
+    // Line spacing - use fixed spacing like the red boxes use fixed offsets
+    int lineSpacing = 12;
+
     // Draw icons (black, not bold) and values (colored, bold if S/A) separately
     // Health
     guiGraphics.drawString(font, healthIconComponent, x, y + 0, 0xFFFFFFFF, false);
     guiGraphics.drawString(font, healthValueComponent, valueStartX, y + 0, 0xFFFFFFFF, false);
 
     // Jump
-    guiGraphics.drawString(font, jumpIconComponent, x, y + 12, 0xFFFFFFFF, false);
-    guiGraphics.drawString(font, jumpValueComponent, valueStartX, y + 12, 0xFFFFFFFF, false);
+    guiGraphics.drawString(font, jumpIconComponent, x, y + lineSpacing, 0xFFFFFFFF, false);
+    guiGraphics.drawString(font, jumpValueComponent, valueStartX, y + lineSpacing, 0xFFFFFFFF, false);
 
     // Speed
-    guiGraphics.drawString(font, speedIconComponent, x, y + 24, 0xFFFFFFFF, false);
-    guiGraphics.drawString(font, speedValueComponent, valueStartX, y + 24, 0xFFFFFFFF, false);
-  }
-
-  // Helper method to get int field value from parent class via reflection
-  private int getIntField(Object obj, String fieldName, int defaultValue) {
-    try {
-      // Try to get the field from the object's class hierarchy
-      Class<?> clazz = obj.getClass();
-      while (clazz != null) {
-        try {
-          var field = clazz.getDeclaredField(fieldName);
-          field.setAccessible(true);
-          return field.getInt(obj);
-        } catch (NoSuchFieldException e) {
-          clazz = clazz.getSuperclass();
-        }
-      }
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Field {} not found in class hierarchy", fieldName);
-      return defaultValue;
-    } catch (Exception e) {
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Could not access field {}: {}", fieldName, e.getMessage());
-      return defaultValue;
-    }
+    guiGraphics.drawString(font, speedIconComponent, x, y + (lineSpacing * 2), 0xFFFFFFFF, false);
+    guiGraphics.drawString(font, speedValueComponent, valueStartX, y + (lineSpacing * 2), 0xFFFFFFFF, false);
   }
 
   // Helper method to access horse using reflection
@@ -445,10 +431,12 @@ public class HorseInventoryScreenMixin {
     // Calculate overall grade as integer
     int gradeInt = calculateOverallGradeInt(health, jump, speed);
 
-    // Get screen position
+    // Get screen position via Mixin accessor
     AbstractContainerScreen<HorseInventoryMenu> containerScreen = (AbstractContainerScreen<HorseInventoryMenu>) screen;
-    int leftPos = getIntField(containerScreen, "leftPos", 0);
-    int topPos = getIntField(containerScreen, "topPos", 0);
+    AbstractContainerScreenAccessor screenAccessor = (AbstractContainerScreenAccessor) containerScreen;
+    int leftPos = screenAccessor.getLeftPos();
+    int topPos = screenAccessor.getTopPos();
+    int imageWidth = screenAccessor.getImageWidth();
 
     // Get font renderer
     var font = Minecraft.getInstance().font;
@@ -457,8 +445,11 @@ public class HorseInventoryScreenMixin {
     Component gradeText = getGradeText(gradeInt);
 
     // Calculate text width to position it on the right side
+    // Use imageWidth directly like the red boxes - it's already in screen
+    // coordinates
     int textWidth = font.width(gradeText);
-    int gradeX = leftPos + 176 - textWidth - 4; // Right side with 4px margin
+    int margin = 4;
+    int gradeX = leftPos + imageWidth - textWidth - margin;
     int gradeY = topPos + 6; // Align with title
 
     // Draw the grade text
