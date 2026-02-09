@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.HorseInventoryScreen;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.inventory.HorseInventoryMenu;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(HorseInventoryScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public class HorseInventoryScreenMixin {
   private static final double HEALTH_MIN = 15.0;
   private static final double HEALTH_MAX = 30.0;
@@ -228,6 +228,11 @@ public class HorseInventoryScreenMixin {
 
   @Inject(method = "render", at = @At("TAIL"))
   private void renderHorseStats(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    // Only run for HorseInventoryScreen
+    if (!((Object) this instanceof HorseInventoryScreen)) {
+      return;
+    }
+    
     // Access the screen instance and get the menu from the parent class
     HorseInventoryScreen screen = (HorseInventoryScreen) (Object) this;
     HorseInventoryMenu menu = ((AbstractContainerScreen<HorseInventoryMenu>) screen).getMenu();
