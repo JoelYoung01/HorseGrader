@@ -3,11 +3,13 @@ package name.modid.mixin.client;
 import name.modid.HorseGrader;
 import name.modid.config.HorseGraderConfig;
 import name.modid.mixin.AbstractContainerScreenAccessor;
+import name.modid.mixin.AbstractMountInventoryScreenAccessor;
 import name.modid.util.HorseStatsUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.HorseInventoryScreen;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.inventory.HorseInventoryMenu;
 import net.minecraft.network.chat.Component;
@@ -27,7 +29,7 @@ public class HorseInventoryScreenMixin {
   private static final double SPEED_MIN = 0.1125;
   private static final double SPEED_MAX = 0.3375;
 
-  // Grade text colors (ARGB format for Minecraft 1.21.6+)
+  // Grade text colors (ARGB)
   private static final int COLOR_S_TIER = 0xFF9D4EDD; // Purple
   private static final int COLOR_A_TIER = 0xFFDAA520; // Darker Gold (Goldenrod)
   private static final int COLOR_B_TIER = 0xFF708090; // Slate Gray (more visible silver)
@@ -47,7 +49,7 @@ public class HorseInventoryScreenMixin {
    * Normalizes a value to a 0-1 range based on min/max values.
    * If roundValue is true, the value is rounded before normalization.
    * This is useful for health which gets rounded by Minecraft.
-   * 
+   *
    * @param value      The value to normalize
    * @param min        Minimum value
    * @param max        Maximum value
@@ -129,7 +131,7 @@ public class HorseInventoryScreenMixin {
   /**
    * Calculates the overall grade for a horse based on its stats.
    * Uses the lowest normalized value (worst stat) to determine the overall grade.
-   * 
+   *
    * @param health Base health value
    * @param jump   Base jump strength value
    * @param speed  Base speed value
@@ -226,13 +228,14 @@ public class HorseInventoryScreenMixin {
     return speed * 43.171815466666658 - 0.000000339999999;
   }
 
-  @Inject(method = "render", at = @At("TAIL"))
-  private void renderHorseStats(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+  @Inject(method = "extractRenderState", at = @At("TAIL"))
+  private void renderHorseStats(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick,
+      CallbackInfo ci) {
     // Only run for HorseInventoryScreen
     if (!((Object) this instanceof HorseInventoryScreen)) {
       return;
     }
-    
+
     // Access the screen instance and get the menu from the parent class
     HorseInventoryScreen screen = (HorseInventoryScreen) (Object) this;
     HorseInventoryMenu menu = ((AbstractContainerScreen<HorseInventoryMenu>) screen).getMenu();
@@ -242,8 +245,7 @@ public class HorseInventoryScreenMixin {
       return;
     }
 
-    // Access the horse entity through reflection
-    AbstractHorse horse = getHorseFromMenu(menu);
+    AbstractHorse horse = getHorseFromScreen(screen);
 
     if (horse == null) {
       HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: horse is null");
@@ -340,10 +342,6 @@ public class HorseInventoryScreenMixin {
     // Get font renderer
     var font = Minecraft.getInstance().font;
 
-    // Draw background for better readability (semi-transparent black)
-    // guiGraphics.fill(x - 2, y - 2, x + statsBoxWidth, y + statsBoxHeight,
-    // 0x80000000);
-
     // Calculate the maximum icon width to align values vertically
     int maxIconWidth = Math.max(
         Math.max(font.width(healthIconComponent), font.width(jumpIconComponent)),
@@ -355,74 +353,25 @@ public class HorseInventoryScreenMixin {
 
     // Draw icons (black, not bold) and values (colored, bold if S/A) separately
     // Health
-    guiGraphics.drawString(font, healthIconComponent, x, y + 0, 0xFFFFFFFF, false);
-    guiGraphics.drawString(font, healthValueComponent, valueStartX, y + 0, 0xFFFFFFFF, false);
+    guiGraphics.text(font, healthIconComponent, x, y + 0, 0xFFFFFFFF, false);
+    guiGraphics.text(font, healthValueComponent, valueStartX, y + 0, 0xFFFFFFFF, false);
 
     // Jump
-    guiGraphics.drawString(font, jumpIconComponent, x, y + lineSpacing, 0xFFFFFFFF, false);
-    guiGraphics.drawString(font, jumpValueComponent, valueStartX, y + lineSpacing, 0xFFFFFFFF, false);
+    guiGraphics.text(font, jumpIconComponent, x, y + lineSpacing, 0xFFFFFFFF, false);
+    guiGraphics.text(font, jumpValueComponent, valueStartX, y + lineSpacing, 0xFFFFFFFF, false);
 
     // Speed
-    guiGraphics.drawString(font, speedIconComponent, x, y + (lineSpacing * 2), 0xFFFFFFFF, false);
-    guiGraphics.drawString(font, speedValueComponent, valueStartX, y + (lineSpacing * 2), 0xFFFFFFFF, false);
+    guiGraphics.text(font, speedIconComponent, x, y + (lineSpacing * 2), 0xFFFFFFFF, false);
+    guiGraphics.text(font, speedValueComponent, valueStartX, y + (lineSpacing * 2), 0xFFFFFFFF, false);
   }
 
-  // Helper method to access horse using reflection
-  private AbstractHorse getHorseFromMenu(HorseInventoryMenu menu) {
-    // Try getHorse method first (most common in newer versions)
-    try {
-      var method = menu.getClass().getMethod("getHorse");
-      AbstractHorse horse = (AbstractHorse) method.invoke(menu);
-      if (horse != null) {
-        HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Found horse via getHorse()");
-        return horse;
-      }
-    } catch (Exception e) {
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: getHorse() failed: {}", e.getMessage());
+  private AbstractHorse getHorseFromScreen(HorseInventoryScreen screen) {
+    LivingEntity mount = ((AbstractMountInventoryScreenAccessor) screen).getMount();
+    if (mount instanceof AbstractHorse horse) {
+      return horse;
     }
-
-    // Try getEntity method
-    try {
-      var method = menu.getClass().getMethod("getEntity");
-      AbstractHorse horse = (AbstractHorse) method.invoke(menu);
-      if (horse != null) {
-        HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Found horse via getEntity()");
-        return horse;
-      }
-    } catch (Exception e) {
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: getEntity() failed: {}", e.getMessage());
-    }
-
-    // Try accessing horse field directly
-    try {
-      var field = menu.getClass().getDeclaredField("horse");
-      field.setAccessible(true);
-      AbstractHorse horse = (AbstractHorse) field.get(menu);
-      if (horse != null) {
-        HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Found horse via field access");
-        return horse;
-      }
-    } catch (Exception e) {
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Field access failed: {}", e.getMessage());
-    }
-
-    // Try all declared fields
-    try {
-      for (var field : menu.getClass().getDeclaredFields()) {
-        if (AbstractHorse.class.isAssignableFrom(field.getType())) {
-          field.setAccessible(true);
-          Object value = field.get(menu);
-          if (value instanceof AbstractHorse horse) {
-            HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Found horse via field: {}", field.getName());
-            return horse;
-          }
-        }
-      }
-    } catch (Exception e) {
-      HorseGrader.LOGGER.debug("HorseInventoryScreenMixin: Field search failed: {}", e.getMessage());
-    }
-
-    HorseGrader.LOGGER.warn("HorseInventoryScreenMixin: Could not find horse entity");
+    HorseGrader.LOGGER.warn("HorseInventoryScreenMixin: Mount is not an AbstractHorse: {}",
+        mount == null ? "null" : mount.getClass().getName());
     return null;
   }
 
@@ -431,8 +380,8 @@ public class HorseInventoryScreenMixin {
    * Positioned in the top-right area of the header, next to the title.
    * S-Tier and A-Tier are rendered in bold.
    */
-  private void renderHeaderGrade(GuiGraphics guiGraphics, HorseInventoryScreen screen, double health, double jump,
-      double speed) {
+  private void renderHeaderGrade(GuiGraphicsExtractor guiGraphics, HorseInventoryScreen screen, double health,
+      double jump, double speed) {
     // Calculate overall grade as integer
     int gradeInt = calculateOverallGradeInt(health, jump, speed);
 
@@ -458,7 +407,7 @@ public class HorseInventoryScreenMixin {
     int gradeY = topPos + 6; // Align with title
 
     // Draw the grade text
-    guiGraphics.drawString(
+    guiGraphics.text(
         font,
         gradeText,
         gradeX,

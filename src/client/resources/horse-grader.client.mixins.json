@@ -1,10 +1,11 @@
 {
 	"required": true,
 	"package": "name.modid.mixin",
-	"compatibilityLevel": "JAVA_21",
+	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"client.HorseInventoryScreenMixin",
-		"AbstractContainerScreenAccessor"
+		"AbstractContainerScreenAccessor",
+		"AbstractMountInventoryScreenAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
