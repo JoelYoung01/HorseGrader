@@ -38,6 +38,9 @@ public class HorseInventoryScreenMixin {
   private static final double SPEED_MIN = 0.1125;
   private static final double SPEED_MAX = 0.3375;
 
+  /** Even visual sixths for F → D → C → B → A → S meter fill. */
+  private static final int TIER_BAND_COUNT = 6;
+
   private static final int COLOR_S_TIER = 0xFF9D4EDD;
   private static final int COLOR_A_TIER = 0xFFDAA520;
   private static final int COLOR_B_TIER = 0xFF708090;
@@ -49,9 +52,9 @@ public class HorseInventoryScreenMixin {
   private static final int COLOR_LABEL_HOVER = 0xFF202020;
   private static final int COLOR_BAR_BG = 0xFF8B8B8B;
   private static final int COLOR_BAR_BORDER = 0xFF373737;
-  /** Soft dark wash — reads on the light inventory bevel without looking like a card. */
+  /** Soft dark wash; reads on the light inventory bevel without looking like a card. */
   private static final int COLOR_ROW_HOVER = 0x33000000;
-  /** Focused bar outline — soft gold, readable on the dark wash + inventory gray. */
+  /** Focused bar outline: soft gold, readable on the dark wash + inventory gray. */
   private static final int COLOR_BAR_BORDER_FOCUS = 0xFFD4B45C;
 
   /** Matches the empty chest-slot bevel (vanilla: x+79, ~90 wide). */
@@ -74,7 +77,7 @@ public class HorseInventoryScreenMixin {
   private static final int BLOCK_SIZE = 7;
   private static final int ICON_GAP = 2;
 
-  /** Mount/vehicle heart (gold) — container border + half fill, same as HUD. */
+  /** Mount/vehicle heart (gold): container border + half fill, same as HUD. */
   private static final Identifier HEART_VEHICLE_CONTAINER = Identifier.withDefaultNamespace("hud/heart/vehicle_container");
   private static final Identifier HEART_VEHICLE_HALF = Identifier.withDefaultNamespace("hud/heart/vehicle_half");
 
@@ -129,6 +132,53 @@ public class HorseInventoryScreenMixin {
     } else {
       return 5;
     }
+  }
+
+  /**
+   * Maps a value onto evenly spaced tier bands so bar fill aligns with letter
+   * grades (same tier ≈ same fill across stats). Progress within a band is
+   * linear between that band's value bounds.
+   *
+   * @param bandIndex 0 = F … 5 = S
+   */
+  private double tierFill(int bandIndex, double value, double bandLow, double bandHigh) {
+    double t = bandHigh > bandLow ? (value - bandLow) / (bandHigh - bandLow) : 1.0;
+    t = Math.max(0.0, Math.min(1.0, t));
+    return (bandIndex + t) / TIER_BAND_COUNT;
+  }
+
+  /** Meter fill for jump/speed using the same cutoffs as {@link #gradeNormalizedToInt}. */
+  private double tierFillFromNormalized(double normalized) {
+    double n = Math.max(0.0, Math.min(1.0, normalized));
+    if (n > 0.99) {
+      return tierFill(5, n, 0.99, 1.0);
+    } else if (n > 0.95) {
+      return tierFill(4, n, 0.95, 0.99);
+    } else if (n > 0.90) {
+      return tierFill(3, n, 0.90, 0.95);
+    } else if (n > 0.80) {
+      return tierFill(2, n, 0.80, 0.90);
+    } else if (n > 0.70) {
+      return tierFill(1, n, 0.70, 0.80);
+    }
+    return tierFill(0, n, 0.0, 0.70);
+  }
+
+  /** Meter fill for health using the same cutoffs as {@link #gradeHealthToInt}. */
+  private double tierFillFromHealth(double health) {
+    double h = Math.max(HEALTH_MIN, Math.min(HEALTH_MAX, health));
+    if (health > 29.5) {
+      return tierFill(5, h, 29.5, HEALTH_MAX);
+    } else if (health > 27.5) {
+      return tierFill(4, h, 27.5, 29.5);
+    } else if (health > 25.5) {
+      return tierFill(3, h, 25.5, 27.5);
+    } else if (health > 23.5) {
+      return tierFill(2, h, 23.5, 25.5);
+    } else if (health > 21.5) {
+      return tierFill(1, h, 21.5, 23.5);
+    }
+    return tierFill(0, h, HEALTH_MIN, 21.5);
   }
 
   private String gradeIntToString(int gradeInt) {
@@ -242,6 +292,11 @@ public class HorseInventoryScreenMixin {
     int speedGradeInt = gradeNormalizedToInt(normalizedSpeed);
     int overallGradeInt = calculateOverallGradeInt(health, jump, speed);
 
+    // Bars follow tier bands; score mode / tooltips keep linear range fraction.
+    double healthBarFill = tierFillFromHealth(health);
+    double jumpBarFill = tierFillFromNormalized(normalizedJump);
+    double speedBarFill = tierFillFromNormalized(normalizedSpeed);
+
     String healthValue = formatStatValue(StatKind.HEALTH, health, jump, speed, normalizedHealth, healthGradeInt);
     String jumpValue = formatStatValue(StatKind.JUMP, health, jump, speed, normalizedJump, jumpGradeInt);
     String speedValue = formatStatValue(StatKind.SPEED, health, jump, speed, normalizedSpeed, speedGradeInt);
@@ -257,11 +312,11 @@ public class HorseInventoryScreenMixin {
     Font font = Minecraft.getInstance().font;
 
     renderMeterRow(guiGraphics, font, panelX, panelY, StatKind.HEALTH, "Health", healthValue, health, jump, speed,
-        normalizedHealth, healthGradeInt, overallGradeInt, mouseX, mouseY);
+        healthBarFill, normalizedHealth, healthGradeInt, overallGradeInt, mouseX, mouseY);
     renderMeterRow(guiGraphics, font, panelX, panelY + ROW_HEIGHT, StatKind.JUMP, "Jump", jumpValue, health, jump,
-        speed, normalizedJump, jumpGradeInt, overallGradeInt, mouseX, mouseY);
+        speed, jumpBarFill, normalizedJump, jumpGradeInt, overallGradeInt, mouseX, mouseY);
     renderMeterRow(guiGraphics, font, panelX, panelY + ROW_HEIGHT * 2, StatKind.SPEED, "Speed", speedValue, health,
-        jump, speed, normalizedSpeed, speedGradeInt, overallGradeInt, mouseX, mouseY);
+        jump, speed, speedBarFill, normalizedSpeed, speedGradeInt, overallGradeInt, mouseX, mouseY);
   }
 
   private String formatStatValue(StatKind kind, double health, double jump, double speed, double normalized,
@@ -299,8 +354,8 @@ public class HorseInventoryScreenMixin {
   }
 
   private void renderMeterRow(GuiGraphicsExtractor guiGraphics, Font font, int x, int y, StatKind kind, String label,
-      String value, double health, double jump, double speed, double fillAmount, int gradeInt, int overallGradeInt,
-      int mouseX, int mouseY) {
+      String value, double health, double jump, double speed, double barFill, double rangeFraction, int gradeInt,
+      int overallGradeInt, int mouseX, int mouseY) {
     int contentX = x + PANEL_PAD;
     int contentWidth = PANEL_WIDTH - PANEL_PAD * 2;
     boolean hovered = mouseX >= x && mouseX < x + PANEL_WIDTH && mouseY >= y && mouseY < y + ROW_HEIGHT;
@@ -337,7 +392,7 @@ public class HorseInventoryScreenMixin {
 
     guiGraphics.fill(contentX, barY, barRight, barBottom, COLOR_BAR_BG);
 
-    int filledWidth = (int) Math.round(contentWidth * Math.max(0.0, Math.min(1.0, fillAmount)));
+    int filledWidth = (int) Math.round(contentWidth * Math.max(0.0, Math.min(1.0, barFill)));
     if (filledWidth > 0) {
       guiGraphics.fill(contentX, barY, contentX + filledWidth, barBottom, getGradeColor(gradeInt));
     }
@@ -348,7 +403,7 @@ public class HorseInventoryScreenMixin {
     if (hovered) {
       guiGraphics.setTooltipForNextFrame(
           font,
-          buildStatTooltip(kind, health, jump, speed, fillAmount, gradeInt, overallGradeInt),
+          buildStatTooltip(kind, health, jump, speed, rangeFraction, gradeInt, overallGradeInt),
           Optional.empty(),
           mouseX,
           mouseY);
