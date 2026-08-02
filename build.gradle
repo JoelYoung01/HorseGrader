@@ -3,7 +3,8 @@ plugins {
 	id 'maven-publish'
 }
 
-version = project.mod_version
+// Release / jar identity: v{mod_version}_mc{minecraft_version}
+version = "v${project.mod_version}_mc${project.minecraft_version}"
 group = project.maven_group
 
 base {

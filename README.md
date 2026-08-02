@@ -73,4 +73,4 @@ Grab a jar from [GitHub Releases](https://github.com/JoelYoung01/HorseGrader/rel
 
 ### Releasing
 
-Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties`. Merging to `main` builds the jar and publishes a GitHub Release for that version. PRs that don’t bump the version fail validation.
+Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties` (release identity is `v{mod_version}_mc{minecraft_version}`, e.g. `v0.3.0_mc26.2`). Merging to `main` builds the jar and publishes a GitHub Release with that tag and jar name. PRs that don’t change the release version fail validation.

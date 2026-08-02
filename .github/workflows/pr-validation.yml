@@ -1,5 +1,5 @@
-# Validate pull requests targeting main: require a bumped mod_version so
-# merges can publish a distinct GitHub Release.
+# Validate pull requests targeting main: require a bumped release version
+# (v{mod}_mc{minecraft}) so merges can publish a distinct GitHub Release.
 
 name: pr-validation
 
@@ -19,28 +19,43 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: require bumped mod_version
+      - name: require bumped release version
         run: |
+          release_version() {
+            local props="$1"
+            local mod mc
+            mod=$(grep -E '^mod_version=' <<<"$props" | cut -d= -f2-)
+            mc=$(grep -E '^minecraft_version=' <<<"$props" | cut -d= -f2-)
+            if [ -z "$mod" ] || [ -z "$mc" ]; then
+              return 1
+            fi
+            echo "v${mod}_mc${mc}"
+          }
+
           base_sha="${{ github.event.pull_request.base.sha }}"
-          base_version=$(git show "${base_sha}:gradle.properties" | grep -E '^mod_version=' | cut -d= -f2-)
-          head_version=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2-)
+          base_props=$(git show "${base_sha}:gradle.properties")
+          head_props=$(cat gradle.properties)
+
+          base_version=$(release_version "$base_props") || {
+            echo "::error::Could not read mod_version/minecraft_version from base gradle.properties"
+            exit 1
+          }
+          head_version=$(release_version "$head_props") || {
+            echo "::error::Could not read mod_version/minecraft_version from gradle.properties"
+            exit 1
+          }
 
           echo "Base version (${base_sha}): ${base_version}"
           echo "PR version: ${head_version}"
 
-          if [ -z "$base_version" ] || [ -z "$head_version" ]; then
-            echo "::error::Could not read mod_version from gradle.properties"
-            exit 1
-          fi
-
           if [ "$base_version" = "$head_version" ]; then
-            echo "::error title=Version not bumped::mod_version is still '${head_version}'. Bump it in gradle.properties before merging to main."
+            echo "::error title=Version not bumped::Release version is still '${head_version}'. Bump mod_version (or minecraft_version) in gradle.properties before merging to main."
             exit 1
           fi
 
           echo "Version bumped: ${base_version} → ${head_version}"
 
-          tag="v${head_version}"
+          tag="${head_version}"
           if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
             echo "::error title=Version already released::Tag ${tag} already exists. Choose a new mod_version."
             exit 1
