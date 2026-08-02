@@ -5,20 +5,29 @@ import name.modid.config.HorseGraderConfig;
 import name.modid.mixin.AbstractContainerScreenAccessor;
 import name.modid.mixin.AbstractMountInventoryScreenAccessor;
 import name.modid.util.HorseStatsUtil;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.HorseInventoryScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.inventory.HorseInventoryMenu;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 @Mixin(AbstractContainerScreen.class)
 public class HorseInventoryScreenMixin {
@@ -29,38 +38,58 @@ public class HorseInventoryScreenMixin {
   private static final double SPEED_MIN = 0.1125;
   private static final double SPEED_MAX = 0.3375;
 
-  // Grade text colors (ARGB)
-  private static final int COLOR_S_TIER = 0xFF9D4EDD; // Purple
-  private static final int COLOR_A_TIER = 0xFFDAA520; // Darker Gold (Goldenrod)
-  private static final int COLOR_B_TIER = 0xFF708090; // Slate Gray (more visible silver)
-  private static final int COLOR_C_TIER = 0xFFB87333; // Copper
-  private static final int COLOR_D_TIER = 0xFF808080; // Gray
-  private static final int COLOR_F_TIER = 0xFFFF0000; // Red
+  private static final int COLOR_S_TIER = 0xFF9D4EDD;
+  private static final int COLOR_A_TIER = 0xFFDAA520;
+  private static final int COLOR_B_TIER = 0xFF708090;
+  private static final int COLOR_C_TIER = 0xFFB87333;
+  private static final int COLOR_D_TIER = 0xFF808080;
+  private static final int COLOR_F_TIER = 0xFFFF0000;
 
+  private static final int COLOR_LABEL = 0xFF404040;
+  private static final int COLOR_LABEL_HOVER = 0xFF202020;
+  private static final int COLOR_BAR_BG = 0xFF8B8B8B;
+  private static final int COLOR_BAR_BORDER = 0xFF373737;
+  /** Soft dark wash — reads on the light inventory bevel without looking like a card. */
+  private static final int COLOR_ROW_HOVER = 0x33000000;
+  /** Focused bar outline — soft gold, readable on the dark wash + inventory gray. */
+  private static final int COLOR_BAR_BORDER_FOCUS = 0xFFD4B45C;
+
+  /** Matches the empty chest-slot bevel (vanilla: x+79, ~90 wide). */
+  private static final int PANEL_X_OFFSET = 79;
+  private static final int PANEL_Y_OFFSET = 18;
+  private static final int PANEL_WIDTH = 90;
+  /** Inset from the bevel's inner edges. */
+  private static final int PANEL_PAD = 2;
   /**
-   * Normalizes a value to a 0-1 range based on min/max values.
-   * Matches the TypeScript implementation: clamp before normalization.
+   * Vertical rhythm (MC font is 8px tall):
+   * label → 1px → bar → 3px → next label.
+   * BAR_Y_OFFSET = 8 + 1; ROW_HEIGHT = BAR_Y_OFFSET + BAR_HEIGHT + 3.
    */
+  private static final int ROW_HEIGHT = 17;
+  private static final int BAR_HEIGHT = 5;
+  private static final int BAR_Y_OFFSET = 9;
+  private static final int HEADER_MARGIN = 8;
+
+  private static final int HEART_SIZE = 9;
+  private static final int BLOCK_SIZE = 7;
+  private static final int ICON_GAP = 2;
+
+  /** Mount/vehicle heart (gold) — container border + half fill, same as HUD. */
+  private static final Identifier HEART_VEHICLE_CONTAINER = Identifier.withDefaultNamespace("hud/heart/vehicle_container");
+  private static final Identifier HEART_VEHICLE_HALF = Identifier.withDefaultNamespace("hud/heart/vehicle_half");
+
+  private enum StatKind {
+    HEALTH, JUMP, SPEED
+  }
+
   private double normalize(double value, double min, double max) {
     return normalize(value, min, max, false);
   }
 
-  /**
-   * Normalizes a value to a 0-1 range based on min/max values.
-   * If roundValue is true, the value is rounded before normalization.
-   * This is useful for health which gets rounded by Minecraft.
-   *
-   * @param value      The value to normalize
-   * @param min        Minimum value
-   * @param max        Maximum value
-   * @param roundValue If true, round the value before normalization
-   * @return Normalized value between 0.0 and 1.0
-   */
   private double normalize(double value, double min, double max, boolean roundValue) {
     if (max <= min)
       return 0.0;
 
-    // Round the value if requested (for health that gets rounded by Minecraft)
     double processedValue = roundValue ? Math.round(value) : value;
 
     if (processedValue < min)
@@ -70,52 +99,38 @@ public class HorseInventoryScreenMixin {
     return (processedValue - min) / (max - min);
   }
 
-  /**
-   * Converts a normalized value (0.0-1.0) to a grade integer.
-   * Returns: 0=S, 1=A, 2=B, 3=C, 4=D, 5=F
-   * Lower numbers are better grades.
-   */
   private int gradeNormalizedToInt(double normalized) {
     if (normalized > 0.99) {
-      return 0; // S
+      return 0;
     } else if (normalized > 0.95) {
-      return 1; // A
+      return 1;
     } else if (normalized > 0.90) {
-      return 2; // B
+      return 2;
     } else if (normalized > 0.80) {
-      return 3; // C
+      return 3;
     } else if (normalized > 0.70) {
-      return 4; // D
+      return 4;
     } else {
-      return 5; // F
+      return 5;
     }
   }
 
-  /**
-   * Converts a normalized health value (0.0-1.0) to a grade integer.
-   * Uses different thresholds for health due to Minecraft rounding.
-   * Returns: 0=S, 1=A, 2=B, 3=C, 4=D, 5=F
-   */
   private int gradeHealthToInt(double health) {
     if (health > 29.5) {
-      return 0; // S
+      return 0;
     } else if (health > 27.5) {
-      return 1; // A
+      return 1;
     } else if (health > 25.5) {
-      return 2; // B
+      return 2;
     } else if (health > 23.5) {
-      return 3; // C
+      return 3;
     } else if (health > 21.5) {
-      return 4; // D
+      return 4;
     } else {
-      return 5; // F
+      return 5;
     }
   }
 
-  /**
-   * Converts a grade integer to its string representation.
-   * 0=S, 1=A, 2=B, 3=C, 4=D, 5=F
-   */
   private String gradeIntToString(int gradeInt) {
     return switch (gradeInt) {
       case 0 -> "S";
@@ -124,35 +139,17 @@ public class HorseInventoryScreenMixin {
       case 3 -> "C";
       case 4 -> "D";
       case 5 -> "F";
-      default -> "F"; // Default to F if unknown
+      default -> "F";
     };
   }
 
-  /**
-   * Calculates the overall grade for a horse based on its stats.
-   * Uses the lowest normalized value (worst stat) to determine the overall grade.
-   *
-   * @param health Base health value
-   * @param jump   Base jump strength value
-   * @param speed  Base speed value
-   * @return The overall grade integer (0=S, 1=A, 2=B, 3=C, 4=D, 5=F)
-   */
   private int calculateOverallGradeInt(double health, double jump, double speed) {
-    // Health is rounded by Minecraft, so we round it before normalization
     double healthScore = gradeHealthToInt(health);
     double jumpScore = gradeNormalizedToInt(normalize(jump, JUMP_MIN, JUMP_MAX));
     double speedScore = gradeNormalizedToInt(normalize(speed, SPEED_MIN, SPEED_MAX));
-
-    // Use the highest score to determine overall grade (high is bad grade)
-    double highestScore = Math.max(Math.max(healthScore, jumpScore), speedScore);
-
-    return (int) highestScore;
+    return (int) Math.max(Math.max(healthScore, jumpScore), speedScore);
   }
 
-  /**
-   * Gets the color for a given grade integer.
-   * 0=S, 1=A, 2=B, 3=C, 4=D, 5=F
-   */
   private int getGradeColor(int gradeInt) {
     return switch (gradeInt) {
       case 0 -> COLOR_S_TIER;
@@ -161,66 +158,28 @@ public class HorseInventoryScreenMixin {
       case 3 -> COLOR_C_TIER;
       case 4 -> COLOR_D_TIER;
       case 5 -> COLOR_F_TIER;
-      default -> COLOR_F_TIER; // Default to F Tier color if unknown
+      default -> COLOR_F_TIER;
     };
   }
 
-  /**
-   * Gets the formatted text component for a grade tier.
-   * S-Tier (0) and A-Tier (1) are bold.
-   */
-  private Component getGradeText(int gradeInt) {
-    String grade = gradeIntToString(gradeInt);
-    String text = grade + " Tier";
-    int color = getGradeColor(gradeInt);
-    boolean isBold = gradeInt == 0 || gradeInt == 1; // S or A tier
-
+  private Component styledText(String text, int argb, boolean bold) {
     Style style = Style.EMPTY
-        .withColor(TextColor.fromRgb(color & 0x00FFFFFF)) // Remove alpha channel for TextColor
-        .withBold(isBold);
-
+        .withColor(TextColor.fromRgb(argb & 0x00FFFFFF))
+        .withBold(bold);
     return Component.literal(text).withStyle(style);
   }
 
-  /**
-   * Creates a styled Component for a stat display based on its grade integer.
-   * The color matches the tier, and S/A tiers (0/1) are bold.
-   */
-  private Component getStyledStatText(String displayText, int gradeInt) {
-    int color = getGradeColor(gradeInt);
-    boolean isBold = gradeInt == 0 || gradeInt == 1; // S or A tier
-
-    Style style = Style.EMPTY
-        .withColor(TextColor.fromRgb(color & 0x00FFFFFF)) // Remove alpha channel for TextColor
-        .withBold(isBold);
-
-    return Component.literal(displayText).withStyle(style);
+  private Component getGradeTierText(int gradeInt) {
+    return styledText(gradeIntToString(gradeInt) + " Tier", getGradeColor(gradeInt), gradeInt <= 1);
   }
 
-  /**
-   * Calculates the maximum jump height in blocks from a horse's jump strength
-   * attribute.
-   *
-   * The calculation is based on:
-   * 1. Converting jump strength attribute to jump velocity using a quadratic
-   * formula
-   * derived from empirical measurements (0.4→1.09375, 0.7→3.09375, 1.0→5.90625
-   * blocks)
-   * 2. Using physics to calculate maximum height: h = v² / (2g)
-   * where g = 0.08 blocks/tick² (Minecraft's gravity constant)
-   *
-   * @param jumpStrength The jump strength attribute value (typically 0.4 to 1.0)
-   * @return The maximum jump height in blocks
-   */
+  private Component getStyledStatText(String displayText, int gradeInt) {
+    return styledText(displayText, getGradeColor(gradeInt), gradeInt <= 1);
+  }
+
   private double calculateJumpHeight(double jumpStrength) {
-    // Calculate jump velocity from jump strength attribute
-    // Quadratic fit: v = a*jump² + b*jump + c
-    // Coefficients: a ≈ -0.09333, b ≈ 1.05367, c ≈ 0.01177
     double jumpVelocity = -0.09333 * jumpStrength * jumpStrength + 1.05367 * jumpStrength + 0.01177;
     double GRAVITY = 0.08;
-
-    // Calculate maximum jump height using physics: h = v² / (2g)
-    // Where g = 0.08 blocks/tick²
     return (jumpVelocity * jumpVelocity) / (2.0 * GRAVITY);
   }
 
@@ -228,15 +187,21 @@ public class HorseInventoryScreenMixin {
     return speed * 43.171815466666658 - 0.000000339999999;
   }
 
+  private String formatHearts(double health) {
+    double hearts = health / 2.0;
+    if (Math.abs(hearts - Math.rint(hearts)) < 0.001) {
+      return String.format("%.0f", hearts);
+    }
+    return String.format("%.1f", hearts);
+  }
+
   @Inject(method = "extractRenderState", at = @At("TAIL"))
   private void renderHorseStats(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick,
       CallbackInfo ci) {
-    // Only run for HorseInventoryScreen
     if (!((Object) this instanceof HorseInventoryScreen)) {
       return;
     }
 
-    // Access the screen instance and get the menu from the parent class
     HorseInventoryScreen screen = (HorseInventoryScreen) (Object) this;
     HorseInventoryMenu menu = ((AbstractContainerScreen<HorseInventoryMenu>) screen).getMenu();
 
@@ -257,112 +222,232 @@ public class HorseInventoryScreenMixin {
       return;
     }
 
-    // Get base stats
     double health = HorseStatsUtil.getBaseHealth(horse);
     double jump = HorseStatsUtil.getBaseJumpStrength(horse);
     double speed = HorseStatsUtil.getBaseSpeed(horse);
 
-    // Render header grade badge if enabled
     if (HorseGraderConfig.isEnableHeaderGrade()) {
       renderHeaderGrade(guiGraphics, screen, health, jump, speed);
     }
 
-    // Check if GUI stats are enabled
     if (!HorseGraderConfig.isEnableGui()) {
       return;
     }
 
-    // Calculate normalized values and grades for each stat (for color coding)
-    // Health is rounded by Minecraft, so we round it before normalization
     double normalizedHealth = normalize(health, HEALTH_MIN, HEALTH_MAX, true);
     double normalizedJump = normalize(jump, JUMP_MIN, JUMP_MAX);
     double normalizedSpeed = normalize(speed, SPEED_MIN, SPEED_MAX);
     int healthGradeInt = gradeHealthToInt(health);
     int jumpGradeInt = gradeNormalizedToInt(normalizedJump);
     int speedGradeInt = gradeNormalizedToInt(normalizedSpeed);
+    int overallGradeInt = calculateOverallGradeInt(health, jump, speed);
 
-    // Define icon strings
-    String healthIcon = "❤ : ";
-    String jumpIcon = "↑ : ";
-    String speedIcon = "» : ";
+    String healthValue = formatStatValue(StatKind.HEALTH, health, jump, speed, normalizedHealth, healthGradeInt);
+    String jumpValue = formatStatValue(StatKind.JUMP, health, jump, speed, normalizedJump, jumpGradeInt);
+    String speedValue = formatStatValue(StatKind.SPEED, health, jump, speed, normalizedSpeed, speedGradeInt);
 
-    // Build value strings based on stats mode
-    String healthValue = String.format("%.2f", health);
-    String jumpValue = String.format("%.4f", jump);
-    String speedValue = String.format("%.4f", speed);
-
-    String statsMode = HorseGraderConfig.getStatsMode();
-    if (statsMode.equals("internal")) {
-      // This is the default mode. Do nothing.
-    } else if (statsMode.equals("literal")) {
-      double jumpConverted = calculateJumpHeight(jump);
-      double speedConverted = convertSpeed(speed);
-      healthValue = String.format("%.0f", health);
-      jumpValue = String.format("%.3f m", jumpConverted);
-      speedValue = String.format("%.3f m/s", speedConverted);
-    } else if (statsMode.equals("score")) {
-      double normalizedHealthScore = normalizedHealth * 100;
-      double normalizedJumpScore = normalizedJump * 100;
-      double normalizedSpeedScore = normalizedSpeed * 100;
-      healthValue = String.format("%.2f", normalizedHealthScore);
-      jumpValue = String.format("%.2f", normalizedJumpScore);
-      speedValue = String.format("%.2f", normalizedSpeedScore);
-    } else if (statsMode.equals("grade")) {
-      healthValue = gradeIntToString(healthGradeInt);
-      jumpValue = gradeIntToString(jumpGradeInt);
-      speedValue = gradeIntToString(speedGradeInt);
-    }
-
-    // Create styled Components for icons (black, not bold)
-    Component healthIconComponent = Component.literal(healthIcon)
-        .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x000000)));
-    Component jumpIconComponent = Component.literal(jumpIcon)
-        .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x000000)));
-    Component speedIconComponent = Component.literal(speedIcon)
-        .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x000000)));
-
-    // Create styled Components for values (colored based on grade, bold if S/A)
-    Component healthValueComponent = getStyledStatText(healthValue, healthGradeInt);
-    Component jumpValueComponent = getStyledStatText(jumpValue, jumpGradeInt);
-    Component speedValueComponent = getStyledStatText(speedValue, speedGradeInt);
-
-    // Access GUI position from the parent class AbstractContainerScreen via Mixin
-    // accessor
     AbstractContainerScreen<HorseInventoryMenu> containerScreen = (AbstractContainerScreen<HorseInventoryMenu>) screen;
     AbstractContainerScreenAccessor screenAccessor = (AbstractContainerScreenAccessor) containerScreen;
     int leftPos = screenAccessor.getLeftPos();
     int topPos = screenAccessor.getTopPos();
 
-    // Position stats relative to GUI - use offsets directly
-    // leftPos and topPos are already in screen coordinates, so offsets work
-    // directly
-    int x = leftPos + 82;
-    int y = topPos + 20;
+    int panelX = leftPos + PANEL_X_OFFSET;
+    // +PANEL_PAD keeps the first label off the top edge of the empty region
+    int panelY = topPos + PANEL_Y_OFFSET + PANEL_PAD;
+    Font font = Minecraft.getInstance().font;
 
-    // Get font renderer
-    var font = Minecraft.getInstance().font;
+    renderMeterRow(guiGraphics, font, panelX, panelY, StatKind.HEALTH, "Health", healthValue, health, jump, speed,
+        normalizedHealth, healthGradeInt, overallGradeInt, mouseX, mouseY);
+    renderMeterRow(guiGraphics, font, panelX, panelY + ROW_HEIGHT, StatKind.JUMP, "Jump", jumpValue, health, jump,
+        speed, normalizedJump, jumpGradeInt, overallGradeInt, mouseX, mouseY);
+    renderMeterRow(guiGraphics, font, panelX, panelY + ROW_HEIGHT * 2, StatKind.SPEED, "Speed", speedValue, health,
+        jump, speed, normalizedSpeed, speedGradeInt, overallGradeInt, mouseX, mouseY);
+  }
 
-    // Calculate the maximum icon width to align values vertically
-    int maxIconWidth = Math.max(
-        Math.max(font.width(healthIconComponent), font.width(jumpIconComponent)),
-        font.width(speedIconComponent));
-    int valueStartX = x + maxIconWidth;
+  private String formatStatValue(StatKind kind, double health, double jump, double speed, double normalized,
+      int gradeInt) {
+    String statsMode = HorseGraderConfig.getStatsMode();
+    return switch (statsMode) {
+      case "literal" -> switch (kind) {
+        case HEALTH -> formatHearts(health);
+        case JUMP -> String.format("%.1f", calculateJumpHeight(jump));
+        case SPEED -> String.format("%.1f m/s", convertSpeed(speed));
+      };
+      case "score" -> String.format("%.0f", normalized * 100);
+      case "grade" -> gradeIntToString(gradeInt);
+      default -> switch (kind) {
+        case HEALTH -> String.format("%.1f", health);
+        case JUMP -> String.format("%.3f", jump);
+        case SPEED -> String.format("%.3f", speed);
+      };
+    };
+  }
 
-    // Line spacing - use fixed spacing like the red boxes use fixed offsets
-    int lineSpacing = 12;
+  private boolean useUnitIcons() {
+    return HorseGraderConfig.getStatsMode().equals("literal");
+  }
 
-    // Draw icons (black, not bold) and values (colored, bold if S/A) separately
-    // Health
-    guiGraphics.text(font, healthIconComponent, x, y + 0, 0xFFFFFFFF, false);
-    guiGraphics.text(font, healthValueComponent, valueStartX, y + 0, 0xFFFFFFFF, false);
+  private int valueIconWidth(StatKind kind) {
+    if (!useUnitIcons()) {
+      return 0;
+    }
+    return switch (kind) {
+      case HEALTH -> ICON_GAP + HEART_SIZE;
+      case JUMP -> ICON_GAP + BLOCK_SIZE;
+      case SPEED -> 0;
+    };
+  }
 
-    // Jump
-    guiGraphics.text(font, jumpIconComponent, x, y + lineSpacing, 0xFFFFFFFF, false);
-    guiGraphics.text(font, jumpValueComponent, valueStartX, y + lineSpacing, 0xFFFFFFFF, false);
+  private void renderMeterRow(GuiGraphicsExtractor guiGraphics, Font font, int x, int y, StatKind kind, String label,
+      String value, double health, double jump, double speed, double fillAmount, int gradeInt, int overallGradeInt,
+      int mouseX, int mouseY) {
+    int contentX = x + PANEL_PAD;
+    int contentWidth = PANEL_WIDTH - PANEL_PAD * 2;
+    boolean hovered = mouseX >= x && mouseX < x + PANEL_WIDTH && mouseY >= y && mouseY < y + ROW_HEIGHT;
 
-    // Speed
-    guiGraphics.text(font, speedIconComponent, x, y + (lineSpacing * 2), 0xFFFFFFFF, false);
-    guiGraphics.text(font, speedValueComponent, valueStartX, y + (lineSpacing * 2), 0xFFFFFFFF, false);
+    if (hovered) {
+      // +2px up, -1px bottom, inset 1px on each side vs the full panel width
+      guiGraphics.fill(x + 1, y - 2, x + PANEL_WIDTH - 1, y + ROW_HEIGHT - 1, COLOR_ROW_HOVER);
+    }
+
+    Component labelComponent = styledText(label, hovered ? COLOR_LABEL_HOVER : COLOR_LABEL, false);
+    Component valueComponent = getStyledStatText(value, gradeInt);
+
+    guiGraphics.text(font, labelComponent, contentX, y, 0xFFFFFFFF, false);
+
+    int iconW = valueIconWidth(kind);
+    int valueTextWidth = font.width(valueComponent);
+    int totalValueWidth = valueTextWidth + iconW;
+    int valueX = contentX + contentWidth - totalValueWidth;
+    guiGraphics.text(font, valueComponent, valueX, y, 0xFFFFFFFF, false);
+
+    if (iconW > 0) {
+      int iconX = valueX + valueTextWidth + ICON_GAP;
+      if (kind == StatKind.HEALTH) {
+        renderHeartIcon(guiGraphics, iconX, y - 1);
+      } else if (kind == StatKind.JUMP) {
+        renderBlockIcon(guiGraphics, iconX, y + 1);
+      }
+    }
+
+    // label (8px) + 1px → bar; bar + 3px → next label
+    int barY = y + BAR_Y_OFFSET;
+    int barRight = contentX + contentWidth;
+    int barBottom = barY + BAR_HEIGHT;
+
+    guiGraphics.fill(contentX, barY, barRight, barBottom, COLOR_BAR_BG);
+
+    int filledWidth = (int) Math.round(contentWidth * Math.max(0.0, Math.min(1.0, fillAmount)));
+    if (filledWidth > 0) {
+      guiGraphics.fill(contentX, barY, contentX + filledWidth, barBottom, getGradeColor(gradeInt));
+    }
+
+    int borderColor = hovered ? COLOR_BAR_BORDER_FOCUS : COLOR_BAR_BORDER;
+    guiGraphics.outline(contentX, barY, contentWidth, BAR_HEIGHT, borderColor);
+
+    if (hovered) {
+      guiGraphics.setTooltipForNextFrame(
+          font,
+          buildStatTooltip(kind, health, jump, speed, fillAmount, gradeInt, overallGradeInt),
+          Optional.empty(),
+          mouseX,
+          mouseY);
+    }
+  }
+
+  private void renderHeartIcon(GuiGraphicsExtractor guiGraphics, int x, int y) {
+    guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_VEHICLE_CONTAINER, x, y, HEART_SIZE, HEART_SIZE);
+    guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_VEHICLE_HALF, x, y, HEART_SIZE, HEART_SIZE);
+  }
+
+  /** Tiny beveled "block" unit mark (more reliable than emoji in MC font). */
+  private void renderBlockIcon(GuiGraphicsExtractor guiGraphics, int x, int y) {
+    int s = BLOCK_SIZE;
+    guiGraphics.fill(x, y, x + s, y + s, 0xFF6B6B6B);
+    guiGraphics.fill(x, y, x + s - 1, y + 1, 0xFFE0E0E0);
+    guiGraphics.fill(x, y, x + 1, y + s - 1, 0xFFE0E0E0);
+    guiGraphics.fill(x + s - 1, y + 1, x + s, y + s, 0xFF373737);
+    guiGraphics.fill(x + 1, y + s - 1, x + s, y + s, 0xFF373737);
+    guiGraphics.fill(x + 2, y + 2, x + s - 2, y + s - 2, 0xFF7CBD6B);
+  }
+
+  private List<Component> buildStatTooltip(StatKind kind, double health, double jump, double speed,
+      double fillAmount, int gradeInt, int overallGradeInt) {
+    List<Component> lines = new ArrayList<>();
+    String grade = gradeIntToString(gradeInt);
+    int score = (int) Math.round(fillAmount * 100);
+    String overall = gradeIntToString(overallGradeInt);
+
+    lines.add(titleLine(kind));
+    lines.add(Component.empty());
+    lines.add(kv("Grade", grade + " Tier", getGradeColor(gradeInt)));
+    lines.add(kv("Score", score + " / 100", 0xFFFFFFFF));
+    lines.add(Component.empty());
+
+    switch (kind) {
+      case HEALTH -> {
+        double hearts = health / 2.0;
+        lines.add(kv("Hearts", formatHearts(health) + " (" + String.format("%.0f", health) + " HP)", 0xFFFFFFFF));
+        lines.add(kv("Max health", String.format("%.2f", health), 0xFFAAAAAA));
+        lines.add(kv("Range", String.format("%.0f – %.0f HP", HEALTH_MIN, HEALTH_MAX), 0xFFAAAAAA));
+        lines.add(kv("Of max", String.format("%.1f%%", fillAmount * 100), 0xFFAAAAAA));
+        lines.add(Component.empty());
+        lines.add(hint("1 heart = 2 HP · wild horses roll 15–30"));
+        if (hearts >= 15.0) {
+          lines.add(hint("Maximum wild health"));
+        }
+      }
+      case JUMP -> {
+        double height = calculateJumpHeight(jump);
+        lines.add(kv("Jump height", String.format("%.2f blocks", height), 0xFFFFFFFF));
+        lines.add(kv("Jump strength", String.format("%.4f", jump), 0xFFAAAAAA));
+        lines.add(kv("Range", String.format("%.2f – %.2f", JUMP_MIN, JUMP_MAX), 0xFFAAAAAA));
+        lines.add(kv("Of max", String.format("%.1f%%", fillAmount * 100), 0xFFAAAAAA));
+        lines.add(Component.empty());
+        lines.add(hint("Height from jump strength + gravity (0.08)"));
+        if (normalize(jump, JUMP_MIN, JUMP_MAX) >= 0.99) {
+          lines.add(hint("At / near maximum jump"));
+        }
+      }
+      case SPEED -> {
+        double ms = convertSpeed(speed);
+        lines.add(kv("Speed", String.format("%.2f m/s", ms), 0xFFFFFFFF));
+        lines.add(kv("Movement speed", String.format("%.4f", speed), 0xFFAAAAAA));
+        lines.add(kv("Range", String.format("%.4f – %.4f", SPEED_MIN, SPEED_MAX), 0xFFAAAAAA));
+        lines.add(kv("Of max", String.format("%.1f%%", fillAmount * 100), 0xFFAAAAAA));
+        lines.add(Component.empty());
+        lines.add(hint("Player walk ≈ 4.3 m/s for comparison"));
+        if (normalize(speed, SPEED_MIN, SPEED_MAX) >= 0.99) {
+          lines.add(hint("At / near maximum speed"));
+        }
+      }
+    }
+
+    lines.add(Component.empty());
+    lines.add(kv("Overall", overall + " Tier", getGradeColor(overallGradeInt)));
+    lines.add(hint("Overall uses the worst of Health / Jump / Speed"));
+
+    return lines;
+  }
+
+  private MutableComponent titleLine(StatKind kind) {
+    String name = switch (kind) {
+      case HEALTH -> "Health";
+      case JUMP -> "Jump";
+      case SPEED -> "Speed";
+    };
+    return Component.literal(name).withStyle(ChatFormatting.GOLD);
+  }
+
+  private Component kv(String key, String value, int valueArgb) {
+    return Component.literal(key + ": ")
+        .withStyle(ChatFormatting.GRAY)
+        .append(Component.literal(value)
+            .withStyle(Style.EMPTY.withColor(TextColor.fromRgb(valueArgb & 0x00FFFFFF))));
+  }
+
+  private Component hint(String text) {
+    return Component.literal(text).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC);
   }
 
   private AbstractHorse getHorseFromScreen(HorseInventoryScreen screen) {
@@ -375,44 +460,23 @@ public class HorseInventoryScreenMixin {
     return null;
   }
 
-  /**
-   * Renders the grade text in the horse GUI header.
-   * Positioned in the top-right area of the header, next to the title.
-   * S-Tier and A-Tier are rendered in bold.
-   */
   private void renderHeaderGrade(GuiGraphicsExtractor guiGraphics, HorseInventoryScreen screen, double health,
       double jump, double speed) {
-    // Calculate overall grade as integer
     int gradeInt = calculateOverallGradeInt(health, jump, speed);
 
-    // Get screen position via Mixin accessor
     AbstractContainerScreen<HorseInventoryMenu> containerScreen = (AbstractContainerScreen<HorseInventoryMenu>) screen;
     AbstractContainerScreenAccessor screenAccessor = (AbstractContainerScreenAccessor) containerScreen;
     int leftPos = screenAccessor.getLeftPos();
     int topPos = screenAccessor.getTopPos();
     int imageWidth = screenAccessor.getImageWidth();
 
-    // Get font renderer
-    var font = Minecraft.getInstance().font;
+    Font font = Minecraft.getInstance().font;
+    Component gradeText = getGradeTierText(gradeInt);
 
-    // Get the formatted grade text component
-    Component gradeText = getGradeText(gradeInt);
-
-    // Calculate text width to position it on the right side
-    // Use imageWidth directly like the red boxes - it's already in screen
-    // coordinates
     int textWidth = font.width(gradeText);
-    int margin = 4;
-    int gradeX = leftPos + imageWidth - textWidth - margin;
-    int gradeY = topPos + 6; // Align with title
+    int gradeX = leftPos + imageWidth - textWidth - HEADER_MARGIN;
+    int gradeY = topPos + 6;
 
-    // Draw the grade text
-    guiGraphics.text(
-        font,
-        gradeText,
-        gradeX,
-        gradeY,
-        0xFFFFFFFF, // Color is handled by the Component's style
-        false); // No shadow
+    guiGraphics.text(font, gradeText, gradeX, gradeY, 0xFFFFFFFF, false);
   }
 }

@@ -43,7 +43,7 @@ public class HorseGraderModMenuIntegration implements ModMenuApi {
       general.addEntry(entryBuilder
           .startStringDropdownMenu(Component.translatable("option.horse-grader.statsMode"),
               HorseGraderConfig.getStatsMode())
-          .setDefaultValue("internal")
+          .setDefaultValue("literal")
           .setSelections(statsModeOptions)
           .setTooltip(Component.translatable("tooltip.horse-grader.statsMode"))
           .setSaveConsumer(HorseGraderConfig::setStatsMode)
