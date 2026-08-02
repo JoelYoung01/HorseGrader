@@ -1,0 +1,47 @@
+# Validate pull requests targeting main: require a bumped mod_version so
+# merges can publish a distinct GitHub Release.
+
+name: pr-validation
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version-bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: require bumped mod_version
+        run: |
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          base_version=$(git show "${base_sha}:gradle.properties" | grep -E '^mod_version=' | cut -d= -f2-)
+          head_version=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2-)
+
+          echo "Base version (${base_sha}): ${base_version}"
+          echo "PR version: ${head_version}"
+
+          if [ -z "$base_version" ] || [ -z "$head_version" ]; then
+            echo "::error::Could not read mod_version from gradle.properties"
+            exit 1
+          fi
+
+          if [ "$base_version" = "$head_version" ]; then
+            echo "::error title=Version not bumped::mod_version is still '${head_version}'. Bump it in gradle.properties before merging to main."
+            exit 1
+          fi
+
+          echo "Version bumped: ${base_version} → ${head_version}"
+
+          tag="v${head_version}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error title=Version already released::Tag ${tag} already exists. Choose a new mod_version."
+            exit 1
+          fi

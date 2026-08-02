@@ -1,5 +1,6 @@
 # Build on every push and pull request. On push to main, also create a
 # GitHub Release with the remapped mod JAR using the version from gradle.properties.
+# If that version tag already exists, the release is skipped with a warning.
 
 name: build
 
@@ -60,8 +61,36 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Mod version: $version"
 
-      - name: create release
+      - name: check if version tag exists
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ steps.version.outputs.version }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Release skipped::Tag ${tag} already exists. Bump mod_version in gradle.properties to publish a new release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag ${tag} does not exist yet; will create release."
+          fi
+
+      - name: skip release (version already published)
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          steps.release_check.outputs.exists == 'true'
+        continue-on-error: true
+        run: |
+          echo "Skipping release for v${{ steps.version.outputs.version }} because that tag already exists."
+          exit 1
+
+      - name: create release
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          steps.release_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
