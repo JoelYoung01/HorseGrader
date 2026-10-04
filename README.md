@@ -52,7 +52,7 @@ Wild horses typically roll roughly:
 
 ## Requirements
 
-- Minecraft **26.2**
+- Minecraft **26.3**
 - [Fabric Loader](https://fabricmc.net/)
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - Optional: [Mod Menu](https://modrinth.com/mod/modmenu) + Cloth Config for in-game settings
@@ -73,4 +73,4 @@ Grab a jar from [GitHub Releases](https://github.com/JoelYoung01/HorseGrader/rel
 
 ### Releasing
 
-Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties` (release identity is `v{mod_version}_mc{minecraft_version}`, e.g. `v0.3.0_mc26.2`). Merging to `main` builds the jar and publishes a GitHub Release with that tag and jar name. PRs that don’t change the release version fail validation.
+Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties` (release identity is `v{mod_version}_mc{minecraft_version}`, e.g. `v0.3.1_mc26.3`). Merging to `main` builds the jar and publishes a GitHub Release with that tag and jar name. PRs that don’t change the release version fail validation.
