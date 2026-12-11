@@ -1,6 +1,7 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
+	id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 // Release / jar identity: v{mod_version}_mc{minecraft_version}
@@ -70,6 +71,11 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
+	// Pin compilation to a Java 25 toolchain (Minecraft 26.x requires Java 25).
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+
 	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
 	// if it is present.
 	// If you remove this line, sources will not be generated.
@@ -104,4 +110,119 @@ publishing {
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Mod distribution (Modrinth + CurseForge)
+// ---------------------------------------------------------------------------
+// Project IDs are public and live in gradle.properties. API tokens are read
+// from the environment so they never end up in the repository:
+//
+//   MODRINTH_TOKEN    https://modrinth.com/settings/account  (CREATE_VERSION)
+//   CURSEFORGE_TOKEN  https://legacy.curseforge.com/account/api-tokens
+//
+// The release workflow (.github/workflows/build.yml) supplies both from
+// repository secrets and writes the GitHub release body to build/changelog.md.
+
+def distributionChangelogFile = layout.buildDirectory.file("changelog.md").get().asFile
+def distributionChangelog = distributionChangelogFile.exists()
+	? distributionChangelogFile.text
+	: "See the release notes at https://github.com/JoelYoung01/HorseGrader/releases"
+
+def modrinthProjectId = project.findProperty("modrinth_project_id")?.toString()?.trim() ?: ""
+def modrinthVersionNumber = "${project.mod_version}+mc${project.minecraft_version}"
+
+modrinth {
+	token = System.getenv("MODRINTH_TOKEN") ?: ""
+	projectId = modrinthProjectId
+	versionNumber = modrinthVersionNumber
+	versionName = "Horse Grader ${project.mod_version} for Minecraft ${project.minecraft_version}"
+	versionType = "release"
+	// Run with -Pmodrinth_debug=true to validate the payload without uploading.
+	debugMode = (project.findProperty("modrinth_debug") ?: "false").toBoolean()
+	uploadFile = project.tasks.jar
+	gameVersions = [project.minecraft_version]
+	loaders = ["fabric"]
+	changelog = distributionChangelog
+	dependencies {
+		required.project "fabric-api"
+		optional.project "modmenu"
+		optional.project "cloth-config"
+	}
+}
+
+tasks.named("modrinth") {
+	group = "publishing"
+	description = "Uploads the current build to Modrinth."
+
+	doFirst {
+		if (!modrinthProjectId) {
+			throw new GradleException("Set modrinth_project_id in gradle.properties before publishing to Modrinth.")
+		}
+		if (!System.getenv("MODRINTH_TOKEN")) {
+			throw new GradleException("Set MODRINTH_TOKEN in the environment before publishing to Modrinth.")
+		}
+
+		// Keep re-runs idempotent: Modrinth rejects duplicate version numbers.
+		// Send the token so this also works for draft/unlisted projects.
+		try {
+			def connection = new URL(
+				"https://api.modrinth.com/v2/project/${modrinthProjectId}/version"
+			).openConnection() as java.net.HttpURLConnection
+			connection.setRequestProperty("Authorization", "Bearer ${System.getenv("MODRINTH_TOKEN")}")
+			connection.setRequestProperty(
+				"User-Agent",
+				"HorseGrader/${project.version} (https://github.com/JoelYoung01/HorseGrader)"
+			)
+			if (connection.responseCode == 200) {
+				def versions = new groovy.json.JsonSlurper().parse(connection.inputStream)
+				if (versions.any { it.version_number == modrinthVersionNumber }) {
+					throw new org.gradle.api.tasks.StopExecutionException(
+						"Modrinth already has ${modrinthVersionNumber}; skipping upload."
+					)
+				}
+			} else {
+				logger.info("Modrinth version lookup returned HTTP ${connection.responseCode}; continuing.")
+			}
+			connection.disconnect()
+		} catch (org.gradle.api.tasks.StopExecutionException stop) {
+			throw stop
+		} catch (Exception ignored) {
+			logger.info("Could not check existing Modrinth versions: ${ignored.message}")
+		}
+	}
+}
+
+def curseforgeProjectId = project.findProperty("curseforge_project_id")?.toString()?.trim() ?: ""
+def curseforgeChangelogFile = layout.buildDirectory.file("changelog.md")
+
+tasks.register("publishCurseForge", Exec) {
+	group = "publishing"
+	description = "Uploads the current build to CurseForge."
+
+	dependsOn project.tasks.jar
+	commandLine "bash", rootProject.file("scripts/publish-curseforge.sh").absolutePath
+
+	environment "CURSEFORGE_PROJECT_ID", curseforgeProjectId
+	environment "MOD_VERSION", project.mod_version
+	environment "MINECRAFT_VERSION", project.minecraft_version
+	environment "JAR_PATH", project.tasks.jar.archiveFile.get().asFile.absolutePath
+	environment "CURSEFORGE_CHANGELOG_FILE", curseforgeChangelogFile.get().asFile.absolutePath
+	environment "DRY_RUN", (project.findProperty("curseforge_debug") ?: "false").toString()
+
+	doFirst {
+		if (!curseforgeProjectId) {
+			throw new GradleException("Set curseforge_project_id in gradle.properties before publishing to CurseForge.")
+		}
+		if (!System.getenv("CURSEFORGE_TOKEN")) {
+			throw new GradleException("Set CURSEFORGE_TOKEN in the environment before publishing to CurseForge.")
+		}
+		environment "CURSEFORGE_TOKEN", System.getenv("CURSEFORGE_TOKEN")
+	}
+}
+
+tasks.register("publishMods") {
+	group = "publishing"
+	description = "Publishes the current build to Modrinth and CurseForge."
+	dependsOn "modrinth", "publishCurseForge"
 }

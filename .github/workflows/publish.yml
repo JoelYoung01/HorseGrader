@@ -1,0 +1,103 @@
+# Manually republish an existing release tag to Modrinth and/or CurseForge.
+# Use this if the automatic publish step in build.yml failed after the GitHub
+# release was created. Modrinth uploads are skipped when that version already
+# exists, so it is safe to run "both" again after a partial failure.
+
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.3.1_mc26.4)'
+        required: true
+        type: string
+      target:
+        description: 'Where to publish'
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - modrinth
+          - curseforge
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: setup jdk
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: check publishing tokens
+        id: publish_check
+        env:
+          TARGET: ${{ inputs.target }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [[ "$TARGET" != "curseforge" ]]; then
+            if [[ -z "$MODRINTH_TOKEN" ]]; then
+              echo "::error title=Missing secret::MODRINTH_TOKEN is not configured."
+              exit 1
+            fi
+            echo "modrinth=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "modrinth=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [[ "$TARGET" != "modrinth" ]]; then
+            if [[ -z "$CURSEFORGE_TOKEN" ]]; then
+              echo "::error title=Missing secret::CURSEFORGE_TOKEN is not configured."
+              exit 1
+            fi
+            echo "curseforge=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "curseforge=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: build
+        run: ./gradlew build
+
+      - name: prepare changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p build
+          if ! gh release view "$TAG" --json body -q .body > build/changelog.md; then
+            echo "See the release notes at https://github.com/${{ github.repository }}/releases/tag/$TAG" > build/changelog.md
+          fi
+          cat build/changelog.md
+
+      - name: publish to Modrinth
+        if: steps.publish_check.outputs.modrinth == 'true'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: ./gradlew modrinth
+
+      - name: publish to CurseForge
+        if: steps.publish_check.outputs.curseforge == 'true'
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: ./gradlew publishCurseForge

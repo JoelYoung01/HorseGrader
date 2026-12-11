@@ -52,8 +52,8 @@ Wild horses typically roll roughly:
 
 ## Requirements
 
-- Minecraft **26.2**
-- [Fabric Loader](https://fabricmc.net/)
+- Minecraft **26.4**
+- [Fabric Loader](https://fabricmc.net/) 0.20.1 or newer
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - Optional: [Mod Menu](https://modrinth.com/mod/modmenu) + Cloth Config for in-game settings
 
@@ -73,4 +73,6 @@ Grab a jar from [GitHub Releases](https://github.com/JoelYoung01/HorseGrader/rel
 
 ### Releasing
 
-Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties` (release identity is `v{mod_version}_mc{minecraft_version}`, e.g. `v0.3.0_mc26.2`). Merging to `main` builds the jar and publishes a GitHub Release with that tag and jar name. PRs that don’t change the release version fail validation.
+Do work on a branch, open a PR to `main`, and bump `mod_version` in `gradle.properties` (release identity is `v{mod_version}_mc{minecraft_version}`, e.g. `v0.3.1_mc26.4`). Merging to `main` builds the jar and publishes a GitHub Release with that tag and jar name. PRs that don’t change the release version fail validation.
+
+The same release also publishes to [Modrinth](https://modrinth.com) and [CurseForge](https://www.curseforge.com/minecraft/mc-mods) when the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository secrets are configured. See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the one-time setup and manual republish flow.
