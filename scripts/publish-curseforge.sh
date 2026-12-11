@@ -79,6 +79,13 @@ metadata = {
         java_version,
     ],
     "releaseType": release_type,
+    "relations": {
+        "projects": [
+            {"slug": "fabric-api", "type": "requiredDependency"},
+            {"slug": "modmenu", "type": "optionalDependency"},
+            {"slug": "cloth-config", "type": "optionalDependency"},
+        ]
+    },
 }
 with open(path, "w", encoding="utf-8") as fh:
     json.dump(metadata, fh)
