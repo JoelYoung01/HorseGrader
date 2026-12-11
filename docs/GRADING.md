@@ -44,7 +44,7 @@ References:
 
 ## Health
 
-Health is discrete, so the cutoffs are HP values. With S = 30 and A = 28–29:
+Health is discrete, so the cutoffs are HP values. S = 30 HP and A = 28–29 HP:
 
 | Tier | Rule | Wild share |
 |---|---|---|
@@ -55,20 +55,6 @@ Health is discrete, so the cutoffs are HP values. With S = 30 and A = 28–29:
 | F | 15–20 HP | 29.17% |
 
 B/C/F are equal thirds of the 91.67% of wild horses that are not S/A.
-
-If you want health to follow the same "A is the top ~5%" rule more closely,
-use A = 29 only:
-
-| Tier | Rule | Wild share |
-|---|---|---|
-| S | 30 HP | 1.39% |
-| A | 29 HP | 2.78% |
-| B | 24–28 HP | 34.72% |
-| C | 21–23 HP | 31.94% |
-| F | 15–20 HP | 29.17% |
-
-That gives A + S ≈ 4.17%, close to the top-5% target. The current code uses the
-first table.
 
 ## Jump
 
