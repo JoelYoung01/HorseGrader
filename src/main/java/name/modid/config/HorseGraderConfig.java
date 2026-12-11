@@ -49,8 +49,8 @@ public class HorseGraderConfig {
     }
 
     Properties props = new Properties();
-    try {
-      props.load(Files.newInputStream(CONFIG_FILE.toPath()));
+    try (var stream = Files.newInputStream(CONFIG_FILE.toPath())) {
+      props.load(stream);
       enableGui = Boolean.parseBoolean(props.getProperty("enableGui", "true"));
       statsMode = props.getProperty("statsMode", "literal");
       enableHeaderGrade = Boolean.parseBoolean(props.getProperty("enableHeaderGrade", "true"));
@@ -64,10 +64,8 @@ public class HorseGraderConfig {
     props.setProperty("enableGui", String.valueOf(enableGui));
     props.setProperty("statsMode", statsMode);
     props.setProperty("enableHeaderGrade", String.valueOf(enableHeaderGrade));
-    try {
-      FileWriter writer = new FileWriter(CONFIG_FILE);
+    try (FileWriter writer = new FileWriter(CONFIG_FILE)) {
       props.store(writer, "Horse Grader Configuration");
-      writer.close();
     } catch (IOException e) {
       // Ignore save errors
     }
