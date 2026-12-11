@@ -100,3 +100,52 @@ jobs:
           files: release-jars/*
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+      - name: prepare changelog
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          steps.release_check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build
+          gh release view "${{ steps.version.outputs.version }}" \
+            --json body -q .body > build/changelog.md
+          cat build/changelog.md
+
+      - name: check publishing secrets
+        id: publish_check
+        if: >-
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' &&
+          steps.release_check.outputs.exists == 'false'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [[ -n "$MODRINTH_TOKEN" ]]; then
+            echo "modrinth=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "modrinth=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -n "$CURSEFORGE_TOKEN" ]]; then
+            echo "curseforge=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "curseforge=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -z "$MODRINTH_TOKEN" || -z "$CURSEFORGE_TOKEN" ]]; then
+            echo "::warning title=Publishing skipped::Add MODRINTH_TOKEN and/or CURSEFORGE_TOKEN repository secrets to publish automatically."
+          fi
+
+      - name: publish to Modrinth
+        if: steps.publish_check.outputs.modrinth == 'true'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: ./gradlew modrinth
+
+      - name: publish to CurseForge
+        if: steps.publish_check.outputs.curseforge == 'true'
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: ./gradlew publishCurseForge

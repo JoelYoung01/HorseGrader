@@ -11,7 +11,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.HorseInventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -246,8 +246,10 @@ public class HorseInventoryScreenMixin {
   }
 
   @Inject(method = "extractRenderState", at = @At("TAIL"))
-  private void renderHorseStats(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick,
-      CallbackInfo ci) {
+  private void renderHorseStats(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
+    int mouseX = guiGraphics.mouseX();
+    int mouseY = guiGraphics.mouseY();
+
     if (!((Object) this instanceof HorseInventoryScreen)) {
       return;
     }
@@ -411,8 +413,8 @@ public class HorseInventoryScreenMixin {
   }
 
   private void renderHeartIcon(GuiGraphicsExtractor guiGraphics, int x, int y) {
-    guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_VEHICLE_CONTAINER, x, y, HEART_SIZE, HEART_SIZE);
-    guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, HEART_VEHICLE_HALF, x, y, HEART_SIZE, HEART_SIZE);
+    guiGraphics.blitSprite(GuiPipeline.TEXTURED, HEART_VEHICLE_CONTAINER, x, y, HEART_SIZE, HEART_SIZE);
+    guiGraphics.blitSprite(GuiPipeline.TEXTURED, HEART_VEHICLE_HALF, x, y, HEART_SIZE, HEART_SIZE);
   }
 
   /** Tiny beveled "block" unit mark (more reliable than emoji in MC font). */
