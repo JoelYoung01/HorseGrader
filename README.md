@@ -44,11 +44,25 @@ With [Mod Menu](https://modrinth.com/mod/modmenu) (and Cloth Config), you can:
 | **A–D** | Strong → below average |
 | **F** | Weak for that stat |
 
-Wild horses typically roll roughly:
+Wild horses spawn within these ranges ([Minecraft Wiki: Horse § Statistics](https://minecraft.wiki/w/Horse#Statistics)):
 
-- **Health:** 15–30 HP (7.5–15 hearts)
-- **Jump strength:** 0.40–1.00
-- **Movement speed:** 0.1125–0.3375
+| Stat | Wild range | Average | Cap (wild or bred) |
+|------|------------|---------|--------------------|
+| Health | 15–30 HP (7.5–15 hearts) | 22.5 HP (11.25 hearts) | 30 HP (15 hearts) |
+| Jump strength | 0.40–1.00 (≈1.15–5.92 blocks) | 0.70 (≈3.12 blocks) | 1.00 (≈5.92 blocks) |
+| Movement speed | 0.1125–0.3375 (≈4.86–14.57 m/s) | 0.225 (≈9.71 m/s) | 0.3375 (≈14.57 m/s) |
+
+The spawn rolls are **not uniform**. In Java Edition, health is generated as
+`15 + nextInt(8) + nextInt(9)`, so it peaks around 22–23 HP; jump and speed
+each use the sum of three random rolls, so they cluster around their averages
+too. Extreme values are uncommon. Breeding can push a line toward the same
+caps, but it cannot exceed them, and the last few points are slow to gain
+([Minecraft Wiki: Tutorial:Horses § Breeding](https://minecraft.wiki/w/Tutorial:Horses#Breeding)).
+
+The overall grade uses the **worst** of the three stats, so S-tier horses are
+much rarer than a simple 1-in-6 split: a horse must be near the top of all three
+ranges at once. The tiers are fixed bands of the vanilla range, not population
+percentiles, so most wild horses grade in the middle or lower tiers.
 
 ## Requirements
 
