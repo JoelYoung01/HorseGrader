@@ -38,14 +38,29 @@ public class HorseInventoryScreenMixin {
   private static final double SPEED_MIN = 0.1125;
   private static final double SPEED_MAX = 0.3375;
 
-  /** Even visual sixths for F → D → C → B → A → S meter fill. */
-  private static final int TIER_BAND_COUNT = 6;
+  /** Even visual fifths for F → C → B → A → S meter fill. */
+  private static final int TIER_BAND_COUNT = 5;
+
+  /**
+   * Population-based cutoffs for jump/speed. These are normalized range
+   * fractions chosen from the wild spawn distribution, not evenly spaced
+   * slices of the min–max range. See docs/GRADING.md.
+   */
+  private static final double NORMALIZED_S_MIN = 0.99; // Perfect
+  private static final double NORMALIZED_A_MIN = 0.7769; // top 5% of wild spawns
+  private static final double NORMALIZED_B_MIN = 0.5601; // 2/3 through the bottom 95%
+  private static final double NORMALIZED_C_MIN = 0.4162; // 1/3 through the bottom 95%
+
+  /** Health is discrete, so these stay in HP rather than normalized fractions. */
+  private static final double HEALTH_S_MIN = 29.5; // 30 HP
+  private static final double HEALTH_A_MIN = 27.5; // 28–29 HP
+  private static final double HEALTH_B_MIN = 23.5; // 24–27 HP
+  private static final double HEALTH_C_MIN = 20.5; // 21–23 HP
 
   private static final int COLOR_S_TIER = 0xFF9D4EDD;
   private static final int COLOR_A_TIER = 0xFFDAA520;
   private static final int COLOR_B_TIER = 0xFF708090;
   private static final int COLOR_C_TIER = 0xFFB87333;
-  private static final int COLOR_D_TIER = 0xFF808080;
   private static final int COLOR_F_TIER = 0xFFFF0000;
 
   private static final int COLOR_LABEL = 0xFF404040;
@@ -103,34 +118,30 @@ public class HorseInventoryScreenMixin {
   }
 
   private int gradeNormalizedToInt(double normalized) {
-    if (normalized > 0.99) {
-      return 0;
-    } else if (normalized > 0.95) {
-      return 1;
-    } else if (normalized > 0.90) {
-      return 2;
-    } else if (normalized > 0.80) {
-      return 3;
-    } else if (normalized > 0.70) {
-      return 4;
+    if (normalized > NORMALIZED_S_MIN) {
+      return 0; // S
+    } else if (normalized > NORMALIZED_A_MIN) {
+      return 1; // A
+    } else if (normalized > NORMALIZED_B_MIN) {
+      return 2; // B
+    } else if (normalized > NORMALIZED_C_MIN) {
+      return 3; // C
     } else {
-      return 5;
+      return 4; // F
     }
   }
 
   private int gradeHealthToInt(double health) {
-    if (health > 29.5) {
-      return 0;
-    } else if (health > 27.5) {
-      return 1;
-    } else if (health > 25.5) {
-      return 2;
-    } else if (health > 23.5) {
-      return 3;
-    } else if (health > 21.5) {
-      return 4;
+    if (health > HEALTH_S_MIN) {
+      return 0; // S
+    } else if (health > HEALTH_A_MIN) {
+      return 1; // A
+    } else if (health > HEALTH_B_MIN) {
+      return 2; // B
+    } else if (health > HEALTH_C_MIN) {
+      return 3; // C
     } else {
-      return 5;
+      return 4; // F
     }
   }
 
@@ -139,7 +150,7 @@ public class HorseInventoryScreenMixin {
    * grades (same tier ≈ same fill across stats). Progress within a band is
    * linear between that band's value bounds.
    *
-   * @param bandIndex 0 = F … 5 = S
+   * @param bandIndex 0 = F … 4 = S
    */
   private double tierFill(int bandIndex, double value, double bandLow, double bandHigh) {
     double t = bandHigh > bandLow ? (value - bandLow) / (bandHigh - bandLow) : 1.0;
@@ -150,35 +161,31 @@ public class HorseInventoryScreenMixin {
   /** Meter fill for jump/speed using the same cutoffs as {@link #gradeNormalizedToInt}. */
   private double tierFillFromNormalized(double normalized) {
     double n = Math.max(0.0, Math.min(1.0, normalized));
-    if (n > 0.99) {
-      return tierFill(5, n, 0.99, 1.0);
-    } else if (n > 0.95) {
-      return tierFill(4, n, 0.95, 0.99);
-    } else if (n > 0.90) {
-      return tierFill(3, n, 0.90, 0.95);
-    } else if (n > 0.80) {
-      return tierFill(2, n, 0.80, 0.90);
-    } else if (n > 0.70) {
-      return tierFill(1, n, 0.70, 0.80);
+    if (n > NORMALIZED_S_MIN) {
+      return tierFill(4, n, NORMALIZED_S_MIN, 1.0);
+    } else if (n > NORMALIZED_A_MIN) {
+      return tierFill(3, n, NORMALIZED_A_MIN, NORMALIZED_S_MIN);
+    } else if (n > NORMALIZED_B_MIN) {
+      return tierFill(2, n, NORMALIZED_B_MIN, NORMALIZED_A_MIN);
+    } else if (n > NORMALIZED_C_MIN) {
+      return tierFill(1, n, NORMALIZED_C_MIN, NORMALIZED_B_MIN);
     }
-    return tierFill(0, n, 0.0, 0.70);
+    return tierFill(0, n, 0.0, NORMALIZED_C_MIN);
   }
 
   /** Meter fill for health using the same cutoffs as {@link #gradeHealthToInt}. */
   private double tierFillFromHealth(double health) {
     double h = Math.max(HEALTH_MIN, Math.min(HEALTH_MAX, health));
-    if (health > 29.5) {
-      return tierFill(5, h, 29.5, HEALTH_MAX);
-    } else if (health > 27.5) {
-      return tierFill(4, h, 27.5, 29.5);
-    } else if (health > 25.5) {
-      return tierFill(3, h, 25.5, 27.5);
-    } else if (health > 23.5) {
-      return tierFill(2, h, 23.5, 25.5);
-    } else if (health > 21.5) {
-      return tierFill(1, h, 21.5, 23.5);
+    if (health > HEALTH_S_MIN) {
+      return tierFill(4, h, HEALTH_S_MIN, HEALTH_MAX);
+    } else if (health > HEALTH_A_MIN) {
+      return tierFill(3, h, HEALTH_A_MIN, HEALTH_S_MIN);
+    } else if (health > HEALTH_B_MIN) {
+      return tierFill(2, h, HEALTH_B_MIN, HEALTH_A_MIN);
+    } else if (health > HEALTH_C_MIN) {
+      return tierFill(1, h, HEALTH_C_MIN, HEALTH_B_MIN);
     }
-    return tierFill(0, h, HEALTH_MIN, 21.5);
+    return tierFill(0, h, HEALTH_MIN, HEALTH_C_MIN);
   }
 
   private String gradeIntToString(int gradeInt) {
@@ -187,8 +194,7 @@ public class HorseInventoryScreenMixin {
       case 1 -> "A";
       case 2 -> "B";
       case 3 -> "C";
-      case 4 -> "D";
-      case 5 -> "F";
+      case 4 -> "F";
       default -> "F";
     };
   }
@@ -206,8 +212,7 @@ public class HorseInventoryScreenMixin {
       case 1 -> COLOR_A_TIER;
       case 2 -> COLOR_B_TIER;
       case 3 -> COLOR_C_TIER;
-      case 4 -> COLOR_D_TIER;
-      case 5 -> COLOR_F_TIER;
+      case 4 -> COLOR_F_TIER;
       default -> COLOR_F_TIER;
     };
   }
