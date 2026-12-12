@@ -44,12 +44,19 @@ public class HorseInventoryScreenMixin {
   /**
    * Population-based cutoffs for jump/speed. These are normalized range
    * fractions chosen from the wild spawn distribution, not evenly spaced
-   * slices of the min–max range. See docs/GRADING.md.
+   * slices of the min–max range. B/C/F are tertiles of the population below A.
+   * See docs/GRADING.md.
    */
-  private static final double NORMALIZED_S_MIN = 0.99; // Perfect
-  private static final double NORMALIZED_A_MIN = 0.7769; // top 5% of wild spawns
-  private static final double NORMALIZED_B_MIN = 0.5601; // 2/3 through the bottom 95%
-  private static final double NORMALIZED_C_MIN = 0.4162; // 1/3 through the bottom 95%
+  private record TierCutoffs(double s, double a, double b, double c) {
+  }
+
+  /** S > 5.80 blocks; A > 5.00 blocks. */
+  private static final TierCutoffs JUMP_CUTOFFS =
+      new TierCutoffs(0.983136, 0.852082, 0.571203, 0.421860);
+
+  /** S > 14.47 m/s; A > 14.00 m/s. */
+  private static final TierCutoffs SPEED_CUTOFFS =
+      new TierCutoffs(0.99, 0.941270, 0.575527, 0.424038);
 
   /** Health is discrete, so these stay in HP rather than normalized fractions. */
   private static final double HEALTH_S_MIN = 29.5; // 30 HP
@@ -117,14 +124,19 @@ public class HorseInventoryScreenMixin {
     return (processedValue - min) / (max - min);
   }
 
-  private int gradeNormalizedToInt(double normalized) {
-    if (normalized > NORMALIZED_S_MIN) {
+  private TierCutoffs cutoffsFor(StatKind stat) {
+    return stat == StatKind.JUMP ? JUMP_CUTOFFS : SPEED_CUTOFFS;
+  }
+
+  private int gradeNormalizedToInt(double normalized, StatKind stat) {
+    TierCutoffs cutoffs = cutoffsFor(stat);
+    if (normalized > cutoffs.s()) {
       return 0; // S
-    } else if (normalized > NORMALIZED_A_MIN) {
+    } else if (normalized > cutoffs.a()) {
       return 1; // A
-    } else if (normalized > NORMALIZED_B_MIN) {
+    } else if (normalized > cutoffs.b()) {
       return 2; // B
-    } else if (normalized > NORMALIZED_C_MIN) {
+    } else if (normalized > cutoffs.c()) {
       return 3; // C
     } else {
       return 4; // F
@@ -159,18 +171,19 @@ public class HorseInventoryScreenMixin {
   }
 
   /** Meter fill for jump/speed using the same cutoffs as {@link #gradeNormalizedToInt}. */
-  private double tierFillFromNormalized(double normalized) {
+  private double tierFillFromNormalized(double normalized, StatKind stat) {
     double n = Math.max(0.0, Math.min(1.0, normalized));
-    if (n > NORMALIZED_S_MIN) {
-      return tierFill(4, n, NORMALIZED_S_MIN, 1.0);
-    } else if (n > NORMALIZED_A_MIN) {
-      return tierFill(3, n, NORMALIZED_A_MIN, NORMALIZED_S_MIN);
-    } else if (n > NORMALIZED_B_MIN) {
-      return tierFill(2, n, NORMALIZED_B_MIN, NORMALIZED_A_MIN);
-    } else if (n > NORMALIZED_C_MIN) {
-      return tierFill(1, n, NORMALIZED_C_MIN, NORMALIZED_B_MIN);
+    TierCutoffs cutoffs = cutoffsFor(stat);
+    if (n > cutoffs.s()) {
+      return tierFill(4, n, cutoffs.s(), 1.0);
+    } else if (n > cutoffs.a()) {
+      return tierFill(3, n, cutoffs.a(), cutoffs.s());
+    } else if (n > cutoffs.b()) {
+      return tierFill(2, n, cutoffs.b(), cutoffs.a());
+    } else if (n > cutoffs.c()) {
+      return tierFill(1, n, cutoffs.c(), cutoffs.b());
     }
-    return tierFill(0, n, 0.0, NORMALIZED_C_MIN);
+    return tierFill(0, n, 0.0, cutoffs.c());
   }
 
   /** Meter fill for health using the same cutoffs as {@link #gradeHealthToInt}. */
@@ -201,8 +214,8 @@ public class HorseInventoryScreenMixin {
 
   private int calculateOverallGradeInt(double health, double jump, double speed) {
     double healthScore = gradeHealthToInt(health);
-    double jumpScore = gradeNormalizedToInt(normalize(jump, JUMP_MIN, JUMP_MAX));
-    double speedScore = gradeNormalizedToInt(normalize(speed, SPEED_MIN, SPEED_MAX));
+    double jumpScore = gradeNormalizedToInt(normalize(jump, JUMP_MIN, JUMP_MAX), StatKind.JUMP);
+    double speedScore = gradeNormalizedToInt(normalize(speed, SPEED_MIN, SPEED_MAX), StatKind.SPEED);
     return (int) Math.max(Math.max(healthScore, jumpScore), speedScore);
   }
 
@@ -295,14 +308,14 @@ public class HorseInventoryScreenMixin {
     double normalizedJump = normalize(jump, JUMP_MIN, JUMP_MAX);
     double normalizedSpeed = normalize(speed, SPEED_MIN, SPEED_MAX);
     int healthGradeInt = gradeHealthToInt(health);
-    int jumpGradeInt = gradeNormalizedToInt(normalizedJump);
-    int speedGradeInt = gradeNormalizedToInt(normalizedSpeed);
+    int jumpGradeInt = gradeNormalizedToInt(normalizedJump, StatKind.JUMP);
+    int speedGradeInt = gradeNormalizedToInt(normalizedSpeed, StatKind.SPEED);
     int overallGradeInt = calculateOverallGradeInt(health, jump, speed);
 
     // Bars follow tier bands; score mode / tooltips keep linear range fraction.
     double healthBarFill = tierFillFromHealth(health);
-    double jumpBarFill = tierFillFromNormalized(normalizedJump);
-    double speedBarFill = tierFillFromNormalized(normalizedSpeed);
+    double jumpBarFill = tierFillFromNormalized(normalizedJump, StatKind.JUMP);
+    double speedBarFill = tierFillFromNormalized(normalizedSpeed, StatKind.SPEED);
 
     String healthValue = formatStatValue(StatKind.HEALTH, health, jump, speed, normalizedHealth, healthGradeInt);
     String jumpValue = formatStatValue(StatKind.JUMP, health, jump, speed, normalizedJump, jumpGradeInt);

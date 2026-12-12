@@ -41,7 +41,7 @@ With [Mod Menu](https://modrinth.com/mod/modmenu) (and Cloth Config), you can:
 | Tier | Meaning |
 |------|---------|
 | **S** | Perfect — the absolute peak; essentially never found wild |
-| **A** | Top ~5% of wild horses (jump/speed) |
+| **A** | Near-cap: jump > 5.00 blocks, speed > 14.00 m/s |
 | **B** | Top third of ordinary wild horses |
 | **C** | Middle third |
 | **F** | Bottom third |
@@ -62,9 +62,10 @@ caps, but it cannot exceed them, and the last few points are slow to gain
 ([Minecraft Wiki: Tutorial:Horses § Breeding](https://minecraft.wiki/w/Tutorial:Horses#Breeding)).
 
 The tiers are population-based, not equal slices of the min–max range: S is the
-tiny “perfect” top slice, A is the top ~5% of wild jump/speed, and B/C/F split
-the remaining wild horses into roughly equal thirds. See
-[docs/GRADING.md](docs/GRADING.md) for the cutoffs, wild shares, and derivation.
+tiny “perfect” top slice, A is the near-cap band (jump > 5.00 blocks, speed
+> 14.00 m/s), and B/C/F split the remaining wild horses into roughly equal
+thirds. See [docs/GRADING.md](docs/GRADING.md) for the cutoffs, wild shares, and
+derivation.
 
 The overall grade uses the **worst** of the three stats, so overall S-tier
 horses are much rarer than a per-stat S: a horse must be at the top of all three

@@ -10,9 +10,10 @@ stay reserved for genuinely exceptional animals.
 - **S — Perfect.** The absolute peak. This is intentionally a tiny slice that
   wild horses will essentially never reach. It exists as a long-term breeding
   target and a selling point for breeders.
-- **A — Top 5%.** For jump and speed, A reaches down to the 95th percentile of
-  wild spawns, so it is rare but realistically attainable. For health, A is the
-  existing 28–29 HP band.
+- **A — Near-cap.** A is defined by explicit high-end cutoffs: jump
+  **> 5.00 blocks** and speed **> 14.00 m/s**. The population share varies by
+  stat because those are absolute in-game targets, not fixed percentiles. For
+  health, A is the existing 28–29 HP band.
 - **B / C / F — Equal thirds of the rest.** Once S and A are removed, the
   remaining wild population is split into three equal-sized bands:
   - **B** = top third of ordinary wild horses
@@ -58,41 +59,44 @@ B/C/F are equal thirds of the 91.67% of wild horses that are not S/A.
 
 ## Jump
 
-S stays at the top 0.99 normalized slice. A starts at the 95th percentile of
-wild spawns, and B/C/F are equal thirds of the remaining 95%.
+S is perfect jump **> 5.80 blocks**. A starts at **5.00 blocks**, and B/C/F are
+equal thirds of the wild population below A.
 
 | Tier | Normalized | Jump strength | Jump height | Wild share |
 |---|---|---|---|---|
-| S | > 0.99 | > 0.994 | > 5.84 blocks | ~0.0004% |
-| A | 0.7769–0.99 | 0.8661–0.994 | 4.56–5.84 blocks | ~5.0% |
-| B | 0.5601–0.7769 | 0.7361–0.8661 | 3.39–4.56 blocks | ~31.67% |
-| C | 0.4162–0.5601 | 0.6497–0.7361 | 2.73–3.39 blocks | ~31.67% |
-| F | ≤ 0.4162 | ≤ 0.6497 | < 2.73 blocks | ~31.67% |
+| S | > 0.9831 | > 0.9899 | > 5.80 blocks | ~0.0022% |
+| A | 0.8521–0.9831 | 0.9112–0.9899 | 5.00–5.80 blocks | ~1.45% |
+| B | 0.5712–0.8521 | 0.7427–0.9112 | 3.45–5.00 blocks | ~32.85% |
+| C | 0.4219–0.5712 | 0.6531–0.7427 | 2.72–3.45 blocks | ~32.85% |
+| F | ≤ 0.4219 | ≤ 0.6531 | < 2.72 blocks | ~32.85% |
 
 ## Speed
 
-Jump and speed share the same normalized boundaries because their spawn
-distributions have the same three-roll shape.
+S stays at the existing top 0.99 normalized slice (14.47 m/s). A starts at
+**14.00 m/s**, and B/C/F are equal thirds of the wild population below A.
 
 | Tier | Normalized | Speed | In-game | Wild share |
 |---|---|---|---|---|
-| S | > 0.99 | > 0.33525 | > 14.47 m/s | ~0.0004% |
-| A | 0.7769–0.99 | 0.2873–0.33525 | 12.40–14.47 m/s | ~5.0% |
-| B | 0.5601–0.7769 | 0.2385–0.2873 | 10.30–12.40 m/s | ~31.67% |
-| C | 0.4162–0.5601 | 0.2061–0.2385 | 8.90–10.30 m/s | ~31.67% |
-| F | ≤ 0.4162 | ≤ 0.2061 | < 8.90 m/s | ~31.67% |
+| S | > 0.99 | > 0.33525 | > 14.47 m/s | ~0.0005% |
+| A | 0.9413–0.99 | 0.3243–0.33525 | 14.00–14.47 m/s | ~0.091% |
+| B | 0.5755–0.9413 | 0.2420–0.3243 | 10.45–14.00 m/s | ~33.30% |
+| C | 0.4240–0.5755 | 0.2079–0.2420 | 8.98–10.45 m/s | ~33.30% |
+| F | ≤ 0.4240 | ≤ 0.2079 | < 8.98 m/s | ~33.30% |
 
 ## How the cutoffs are derived
 
 For jump and speed:
 
 1. Start with the wild spawn distribution (the sum of three uniform rolls).
-2. Put the **A floor** at the 95th percentile of that distribution
-   (normalized `0.7769`).
-3. Keep **S** at the existing top slice (normalized `0.99`).
-4. Split the bottom 95% into equal thirds. The B/C and C/F boundaries are the
-   1/3 and 2/3 quantiles of that remaining population, which land at
-   normalized `0.5601` and `0.4162`.
+2. Set the **A floor** from the absolute in-game target: 5.00 blocks for jump
+   and 14.00 m/s for speed. Convert that to a normalized range fraction.
+3. Set the **S floor** from the perfect target: 5.80 blocks for jump; speed
+   keeps the existing top 0.99 normalized slice (14.47 m/s).
+4. Split the wild population below A into equal thirds. The B/C and C/F
+   boundaries are the 1/3 and 2/3 quantiles of that remaining population.
+
+Because A jump and A speed are different absolute targets, jump and speed no
+longer share the same normalized B/C/F boundaries.
 
 For health, the distribution is discrete, so the closest HP cutoffs to equal
 thirds are used instead.
